@@ -1,6 +1,7 @@
 """Lector mínimo de tipos de un PDB (MSF 7.0, flujo TPI) sin dependencias.
 Uso: python -I pdb_types.py <archivo.pdb> <Clase> [<Clase> ...]   → miembros con desplazamiento absoluto (bases aplanadas)
      python -I pdb_types.py <archivo.pdb> --buscar <texto>          → nombres de clases que contienen el texto
+     python -I pdb_types.py <archivo.pdb> --enum <texto>            → valores de las enumeraciones cuyo nombre lo contiene
 Solo lee: no guarda nada del juego. Pensado para recuperar las estructuras que Ghidra dejó como _padding_."""
 import struct, sys
 
@@ -143,6 +144,24 @@ class Types:
 
 if __name__ == '__main__':
     T = Types(sys.argv[1])
+    if sys.argv[2] == '--enum':
+        seen = set()
+        for ti, (k, b) in T.rec.items():
+            if k != 0x1507: continue
+            cnt, prop, ut, fl = struct.unpack_from('<HHII', b, 0); name = cstr(b, 12)[0]
+            if prop & 0x80 or sys.argv[3].lower() not in name.lower() or name in seen: continue
+            seen.add(name); vals = []
+            while fl:
+                kk, bb = T.rec[fl]; fl = 0; p = 0
+                while p < len(bb):
+                    if bb[p] >= 0xF0: p += bb[p] & 0x0F; continue
+                    kind, = struct.unpack_from('<H', bb, p); p += 2
+                    if kind == 0x1502:
+                        p += 2; v, p = numeric(bb, p); n, p = cstr(bb, p); vals.append('%s=%d' % (n, v))
+                    elif kind == 0x1404: fl, = struct.unpack_from('<I', bb, p + 2); p += 6
+                    else: break
+            print('# %s: %s' % (name, ', '.join(vals)))
+        sys.exit()
     if sys.argv[2] == '--buscar':
         for n in sorted(n for n in T.byname if sys.argv[3].lower() in n.lower()): print(n, T.struct(T.byname[n])['size'])
         sys.exit()

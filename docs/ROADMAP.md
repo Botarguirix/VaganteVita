@@ -37,7 +37,7 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - ⬜ Física del agua y tienda (vendrán con `generateWater` y `Shop` del original); el piloto replanifica en cada frame cuando no hay camino.
 
 ## Fase 2 — Núcleo del juego (reconstruir desde el pseudocódigo) ⬜
-1. 🟡 **Recuperar del PDB las estructuras de las clases**: hecho el lector (13 161 clases) y el ensamblador anotado; primeros valores en [VALORES_ORIGINALES](VALORES_ORIGINALES.md). Faltan atributos base por clase, vida de limo y murciélago, y leer a mano las ramas de movimiento.
+1. 🟡 **Recuperar del PDB las estructuras de las clases**: hecho el lector (13 161 clases) y el ensamblador anotado; primeros valores en [VALORES_ORIGINALES](VALORES_ORIGINALES.md). Ya están los atributos de las 5 clases, la vida y el daño de rata, limo y murciélago; faltan el daño de la rata y leer a mano las ramas del movimiento.
 2. `ResourceManager`: carga de texturas y sonidos de `data.vra` en el núcleo 2; medir tiempo, RAM y VRAM reales.
 3. `GameEngine`, `Entity`/`Unit`, `CollisionSolver` y la BVH.
 4. `Config` e `Input` sobre el lector de `.ini`.
@@ -66,5 +66,5 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - LiveArea, menú de MODS, repositorio sin datos del juego.
 
 ## Próximos pasos
-1. Terminar la fase 2.1: atributos base del caballero y valores de enemigos que faltan.
+1. Cerrar la fase 2.1: leer a mano `moveHorizontal`, `jump` y `moveUp`, y aplicar los valores al prototipo.
 2. Empezar `ResourceManager` y medir la carga completa en la Vita.
