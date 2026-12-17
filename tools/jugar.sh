@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Partida automática en la Vita .48 (se ejecuta DENTRO de WSL).
+# Uso: jugar.sh <etiqueta> <capturas> <segundos_entre_capturas> [manual]
+#   Sin "manual": sube ux0:data/vagante/piloto-<etiqueta>.cfg y juega el piloto automático.
+#   Con "manual": el agente pulsa la secuencia PULSAR="..." (ficheros tools/vita_input/tap_*.json) entre capturas.
+set -u
+TAG="$1"; N="$2"; EVERY="$3"; MODE="${4:-auto}"
+A=~/wsl-agent-momodora48.sh
+P=/mnt/d/Proyectos/VaganteVita
+OUT=$P/work/capturas/partida_$TAG; mkdir -p "$OUT"
+D=ux0:data/vagante
+V="vagante-$TAG.vpk"
+$A fs mkdir "$D" >/dev/null 2>&1
+if [ "$MODE" != "manual" ]; then
+  printf '1' > /tmp/vg_piloto; $A fs upload --yes /tmp/vg_piloto "$D/piloto-$TAG.cfg" >/dev/null
+fi
+$A fs upload --yes "$P/build/vagante.vpk" "$D/$V" >/dev/null
+$A app install --yes "$D/$V" --timeout 180 | tail -c 120; echo
+$A app launch VGNT00001 >/dev/null
+sleep 9
+SEQ=(${PULSAR:-})
+for i in $(seq -w 1 "$N"); do
+  if [ "$MODE" = "manual" ] && [ ${#SEQ[@]} -gt 0 ]; then
+    b=${SEQ[$(( (10#$i - 1) % ${#SEQ[@]} ))]}
+    $A input submit "$P/tools/vita_input/tap_$b.json" >/dev/null
+  else
+    sleep "$EVERY"
+  fi
+  $A screen capture --output "$OUT/f$i.png" >/dev/null
+done
+$A app close VGNT00001 >/dev/null
+sleep 3
+[ "$MODE" != "manual" ] && $A fs move "$D/piloto-$TAG.cfg" "$D/usado-$TAG.cfg" >/dev/null 2>&1
+$A fs move "$D/port.log" "$D/log_$TAG.txt" >/dev/null
+$A fs download "$D/log_$TAG.txt" "$OUT/log.txt" >/dev/null
+ls "$OUT" | wc -l

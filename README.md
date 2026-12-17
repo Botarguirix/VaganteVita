@@ -1,122 +1,95 @@
-# Vagante2Vita
+# Vagante PSVITA
 
-Investigación técnica e ingeniería inversa reproducible para un posible port nativo de **Vagante a PS Vita**.
+**ULTRA IA VIBECODED!**
 
-**Demo local actual: VPK 02.03.** Incluye la intro con entrada por la cueva, ACT_ONE con tres pisos, enemigos, jefes y transiciones entre pisos. El render lógico 640×360 llena 960×540; L conserva el modo ligero 320×180 en menús. Recibir daño muestra un destello rojo breve. Pasan 14 suites C host y 226 pruebas Python; el VPK compila y pasa el verificador. La cadena Rogue aún no completa el piso 1 con salud persistente, y Vita3K 0.2.1.4194 falla antes de cargar títulos. La generación y los jefes siguen siendo reconstrucciones provisionales. El paquete local, controles y límites están en [Demo ACT_ONE 02.03](docs/DEMO_ACT_ONE_203.md); consulta también el [roadmap actualizado](docs/ROADMAP.md) y [cómo reproducir el build y las pruebas](docs/REPRODUCING.md).
+[Español](#español) · [English](#english)
 
-Se generó localmente pseudocódigo de **30 568 funciones**, incluidos código del juego y bibliotecas/runtime, con dos fallos por timeout después de reintentar. El título 00.02 fue probado en Vita por el usuario. La iteración 00.03 añade fondo animado, sprites por atlas, vista parcial de selección de clases y log de recursos, transiciones y rendimiento; falta probar esta versión en consola. Estos resultados no representan un porcentaje de reconstrucción ni prueban rendimiento del juego en Vita.
+## Español
 
-- [Viabilidad técnica y evidencia](docs/FEASIBILITY.md)
-- [Proyectos relacionados](docs/REFERENCES.md)
-- [Evaluación de Repentogxm y D2Vita](docs/PORTING_REFERENCE_REVIEW.md)
-- [Plan de reconstrucción](docs/ROADMAP.md)
-- [Iteración 066: RNG del agua ACT_ONE](docs/ITERATION66.md)
-- [Iteración 067: ledger RNG de pedestales](docs/ITERATION67.md)
-- [Iteración 068: RNG de skills en libros](docs/ITERATION68.md)
-- [Iteración 069: shuffles de endpoints ACT_ONE](docs/ITERATION69.md)
-- [Iteración 070: blockers G/H de endpoints](docs/ITERATION70.md)
-- [Iteración 071: BreakableWall en ACT_ONE](docs/ITERATION71.md)
-- [Iteración 072: Boulder independiente en ACT_ONE](docs/ITERATION72.md)
-- [Iteración 073: sprites de enemigos y bundle ACT_ONE completo](docs/ITERATION73.md)
-- [Iteración 074: daño de contacto Bat basado en Ghidra](docs/ITERATION74.md)
-- [Iteración 075: ataque de Goblin basado en script y geometría Ghidra](docs/ITERATION75.md)
-- [Iteración 076: ruta física del piso 0 validada con GCC en WSL](docs/ITERATION76.md)
-- [Iteración 077: auditoría de rutas físicas para pisos 1–2](docs/ITERATION77.md)
-- [Iteración 078: smoke automatizado de campaña ACT_ONE](docs/ITERATION78.md)
-- [Iteración 080: trazas de player_step para smoke ACT_ONE](docs/ITERATION80.md)
-- [Iteración 081: rutas físicas ACT_ONE y correcciones de entidades](docs/ITERATION81.md)
-- [Iteración 032: transición entre pisos ACT_ONE](docs/ITERATION32.md)
-- [Iteración 031: un impacto melee por ataque](docs/ITERATION31.md)
-- [Entrega 013: primer recorrido interactivo del mundo inicial](docs/ITERATION13.md)
-- [Entrega 008: paisaje en caché y diagnóstico de stuttering](docs/ITERATION8.md)
-- [Primera prueba jugable: zona inicial, colisiones y jugador](docs/FIRST_GAMEPLAY.md)
-- [Entrega 007: actualizar la misma aplicación](docs/ITERATION7.md)
-- [Arte de LiveArea](docs/ITERATION6.md)
-- [Optimización 005: resolución reducida y caché](docs/ITERATION5.md)
-- [Conservación de iteraciones y logs](docs/ITERATION4.md)
-- [Cambios del menú animado 003](docs/ITERATION3.md)
-- [Cómo reproducir el análisis](docs/REPRODUCING.md)
-- [Resultados de esta ejecución](docs/STATUS.md)
-- [Compilar y usar el diagnóstico Vita](docs/VITA_DIAGNOSTIC.md)
+Port nativo en desarrollo de *Vagante* (Nuke Nine) a PS Vita. No es un emulador: el juego se está reconstruyendo en C++ sobre una
+capa propia de plataforma (vitaGL, audio por hardware, mando) y **todos los datos se leen de la copia legal del usuario**
+(`data.vra` de Steam). Este repositorio no contiene nada del juego.
 
-## Herramientas
+**Versión 0.0.38 (prototipo) · Title ID `VGNT00001` · Estado: capa de plataforma terminada, prototipo jugable a 60 fps,
+empezando la reconstrucción del juego original (fase 2).** Todavía **no es jugable** como Vagante.
 
-Python 3.11 o posterior; las herramientas Python no requieren paquetes externos.
+### Estado (verificado en una PS Vita PCH-1001 a 333 MHz de CPU, sin overclock)
+| Parte | Estado |
+|---|---|
+| Lectura de `data.vra` del usuario (índice guardado: 41 ms) | ✅ |
+| Dibujo con vitaGL tras una fachada `sf::` (sprites por lotes, texto TTF, vistas 480×272 ×2) | ✅ |
+| Música AAC por hardware (0,08 ms de CPU por frame) y efectos | ✅ |
+| Prototipo: salas reales del acto 1, caballero, rata, limo y murciélago, piloto automático para pruebas | ✅ 59,9 fps, frame máx. 16,9 ms |
+| Piso siguiente generado en el núcleo 1 (cambio de piso 4,6 ms) | ✅ |
+| Sin tirones: atlas de la fuente y shaders precalentados | ✅ |
+| Estructuras de clases recuperadas del PDB (13 161 clases) y primeros valores originales | 🟡 |
+| `ResourceManager`, `Level`, `LevelGenerator`, `Player`, enemigos, objetos, jefes… del original | ⬜ |
 
-```powershell
-python tools/inspect_game.py 'C:\Program Files (x86)\Steam\steamapps\common\vagante'
-python tools/vra.py 'C:\Program Files (x86)\Steam\steamapps\common\vagante\data.vra'
-python tools/vra.py 'C:\Program Files (x86)\Steam\steamapps\common\vagante\data.vra' --extract _local/assets
-python tools/vra.py 'C:\Program Files (x86)\Steam\steamapps\common\vagante\data.vra' --out _local/analysis/archive.json
-python tools/setup_re.py
-./tools/run_decompile.ps1
-python -m unittest discover -s tests -v
+Plan completo: [docs/ROADMAP.md](docs/ROADMAP.md) · Lo visto en la consola: [docs/VERIFICADO.md](docs/VERIFICADO.md).
+
+### 🤖 Proyecto 100 % "vibecoded"
+El código, las herramientas y los documentos los escribe una IA (Claude) dirigida por el autor del repositorio, que prueba
+cada build en su consola. Solo se marca algo como hecho si se vio funcionando en la Vita.
+
+### ⚠️ Aviso legal
+Proyecto de aficionado sin relación con Nuke Nine. Necesitas tu propia copia legal de Vagante. No se distribuyen archivos,
+arte, sonido, código descompilado ni nada derivado del juego. El código reconstruido a partir del juego se queda en local
+(`work/`, ignorado).
+
+### Versión de Steam necesaria
+Steam App ID 323220, build 7394542 (ejecutable del 20-09-2021). Hashes en [docs/VIABILIDAD.md](docs/VIABILIDAD.md).
+
+### Requisitos
+PS Vita con HENkaku/Enso, VitaShell, `libshacccg.suprx` y el plugin CapUnlocker (audio en el núcleo 3). Relojes de serie;
+subirlos es decisión del usuario (más calor y desgaste).
+
+### Probar el prototipo
+1. Compilar (abajo) e instalar `build/vagante.vpk`.
+2. Copiar `data.vra` de la carpeta de Steam a `ux0:data/vagante/data.vra`. El primer arranque lo descomprime (~1 min).
+3. Música: `tools/musica/convertir_musica.py` la convierte a AAC en el PC desde tu copia y se copia a `ux0:data/vagante/music/`.
+
+Controles del prototipo: stick/cruceta mover, ✕ saltar (abajo + ✕ baja de plataformas), □ atacar, START piso nuevo,
+SELECT + START salir.
+
+### Compilar
+```bash
+C:/msys64/usr/bin/bash -lc "/d/Proyectos/VaganteVita/port/build.sh"
 ```
+Requiere VitaSDK con vitaGL. Salida: `build/vagante.vpk`.
 
-Las salidas se guardan en `_local/`: inventario PE/PDB, símbolos, recursos extraídos, proyecto Ghidra y pseudocódigo C. Los resultados de Ghidra deben revisarse función por función; no equivalen al código C++ original ni se pueden compilar automáticamente para Vita.
+### Herramientas
+| Ruta | Qué hace |
+|---|---|
+| `port/` | Código propio del port: capa de plataforma (`gfx`, `audio`, `vra`, `log`, fachada `sf::`) y prototipo (`game/`) |
+| `tools/pdb/pdb_types.py` | Lector propio de tipos del PDB: campos y desplazamientos de cualquier clase |
+| `tools/pdb/anotar_asm.py` | Pone nombre de campo y valor a cada escritura del ensamblador exportado |
+| `tools/ghidra/ExportMap.java`, `ExportAsm.java` | Scripts de Ghidra headless: mapa de funciones, pseudocódigo y ensamblador |
+| `tools/vra/vra_list.py` | Lista o extrae `data.vra` (solo en local) |
+| `tools/jugar.sh`, `tools/deploy.sh` | Partidas de prueba en la consola con vita-agent (piloto automático o pulsaciones) |
 
-Para registrar qué `data.vra` local produjo un paquete externo, añade
-`--source-archive <ruta-a-data.vra>` a `tools/prepare_world_bundle.py`. El
-manifiesto guarda su tamaño y SHA-256; el archivo comercial no se copia al
-bundle ni al VPK.
+### Créditos
+Vagante © Nuke Nine. VitaSDK, vitaGL (Rinnegatamante), stb_vorbis y stb_truetype (Sean Barrett), libpng, zlib.
+Análisis local con Ghidra (NSA).
 
-El siguiente resumen conserva el estado histórico de la iteración 071; para el estado vigente, consulta [Demo ACT_ONE 01.99](docs/DEMO_ACT_ONE_199.md) y el [roadmap](docs/ROADMAP.md). `BreakableWall` recibe daño melee, destruye su grupo ortogonal y actualiza las tiles y colisiones; el VPK 00.71 compila. [ITERATION71.md](docs/ITERATION71.md).
+### Documentación
+[ROADMAP](docs/ROADMAP.md) · [VERIFICADO](docs/VERIFICADO.md) · [VIABILIDAD](docs/VIABILIDAD.md) ·
+[MAPA_CODIGO](docs/MAPA_CODIGO.md) · [ARRANQUE](docs/ARRANQUE.md) · [VALORES_ORIGINALES](docs/VALORES_ORIGINALES.md)
 
-## Alcance del repositorio
+## English
 
-Se publican herramientas originales, documentación y el diagnóstico Vita. Cada usuario aporta su copia del juego. No se incluyen ejecutables, PDB, gráficos, audio, guardados ni pseudocódigo comercial. La licencia de las herramientas no concede derechos sobre Vagante. Proyecto no afiliado con Nuke Nine.
+Work-in-progress native PS Vita port of *Vagante* (Nuke Nine). Not an emulator: the game is being rebuilt in C++ on top of
+an own platform layer (vitaGL, hardware audio, controls), and **all game data is read from the user's legal copy**
+(`data.vra` from Steam). This repository contains nothing from the game.
 
-La entrega actual 013 conserva la misma aplicación y separa entregas/logs: [instrucciones](docs/ITERATION13.md).
+**Version 0.0.38 (prototype) · Title ID `VGNT00001` · Status: platform layer done, 60 fps playable prototype, starting the
+rebuild of the original game (phase 2).** It is **not yet playable** as Vagante.
 
+- Verified on hardware (PCH-1001, 333 MHz CPU): data.vra reading, vitaGL batching, TTF text, hardware AAC music, a prototype
+  with real act-1 rooms and enemies at 59.9 fps, next floor generated on core 1, no hitches.
+- In progress: class layouts recovered from the PDB (13,161 classes) and first original values.
+- Requirements: HENkaku/Enso, VitaShell, `libshacccg.suprx`, CapUnlocker. Your own legal Steam copy (App 323220, build 7394542).
+- Build: VitaSDK + vitaGL, `port/build.sh` → `build/vagante.vpk`. Copy `data.vra` to `ux0:data/vagante/`.
+- 100% AI-written ("vibecoded") under the owner's direction; only what was seen working on a Vita is marked as done.
+- Fan project, not affiliated with Nuke Nine. No game files or derived code are distributed.
 
-Última entrega: **iteración 014**, misma aplicación VAGV00006. Optimiza escalado, transferencia de pantalla y terreno; objetivo 60 Hz pendiente de validación física. [Instalación y resultados](docs/ITERATION14.md).
-
-
-Última entrega local de esa serie: **015**, con mundo inicial incluido en el VPK privado y fallback `app0:world`. [Instalación, controles y alcance](docs/ITERATION15.md). Los recursos comerciales no forman parte del repositorio; builds públicos requieren preparar la copia del usuario.
-
-
-**Entrega vigente: 016.** VPK sin recursos comerciales, mundo externo, pausa START y corrección de aterrizajes. Sin métricas integradas. [Detalles](docs/ITERATION16.md).
-
-
-**Entrega vigente: 017.** Primera adaptación de bordes, recursos hang externos opcionales. [Instalación y alcance](docs/ITERATION17.md). Objetivo ampliado al mundo completo; generación, entidades y combate siguen pendientes.
-
-
-**Entrega vigente: 018.** Fondo de menú animado por defecto, R alterna perfil ligero para medición externa. [Detalles](docs/ITERATION18.md).
-
-
-**Entrega vigente: 019.** Selección tras comparaciones locales: ligero por defecto, animado preparado disponible por R. Intro jugable; todavía no juego completo. [Validación e instalación](docs/ITERATION19.md).
-
-
-**Entrega vigente: 020.** Entidades del mundo inicial original cargadas desde `world/intro-entities.vwe`, decorado y atlas animados. Copiar el world externo de la nueva entrega. [Instalación y limitaciones](docs/ITERATION20.md).
-
-
-**Entrega vigente: 021.** SELECT muestra estadísticas derivadas, equipo base y habilidades iniciales. Ficha consultable; combate/equipo funcional aún pendientes. [Controles y validación](docs/ITERATION21.md).
-
-
-**Entrega vigente: 022.** Cuadrado ejecuta la secuencia de estocada original, personaje/arma y geometría de impacto. Copiar world externo actualizado. Daño a entidades y efectos/proyectiles aún pendientes. [Instalación y pruebas](docs/ITERATION22.md).
-
-
-**Entrega vigente: 023.** Rogue carga y dispara su arco con R, consume munición y las flechas colisionan con terreno. Copiar world externo actualizado. Combate con entidades y generación de pisos siguen pendientes. [Instalación y pruebas](docs/ITERATION23.md).
-
-
-**Entrega vigente: 024.** Cargador VWI2 de tamaño variable, cámara en dos ejes y menor duplicación de terreno en memoria. Conserva la intro original; primer piso aún sin ensamblar. [Instalación, pruebas y límites](docs/ITERATION24.md).
-
-
-**Entrega vigente: 026.** Ensamblado ACT_ONE 80×40 exportado como mundo opcional; la auditoría verifica la caja completa de spawn (8×12 px), conectividad A* topológica (58 pasos para la semilla auditada) y un smoke host de 300 frames sin colisión sólida. El recorrido hasta la meta con física y las entidades funcionales siguen pendientes. Vita3K termina con `0xC0000005` antes del logger tanto con el VPK 026 como con el VPK control 025 en el runtime dedicado derivado de `_local/vita3k`. [Iteración 026](docs/ITERATION26.md) y [estado de reconstrucción](docs/GENERATION_RECOVERY.md).
-
-**Reconstrucción 030.** Habitaciones ACT_ONE ensambladas como grids de 80×40
-tiles con sus cinco capas y ubicaciones de entidades. Borde cerrado y predicado
-de candidatos de entrada recuperados. [Pruebas, comandos y pendientes](docs/GENERATION_RECOVERY.md).
-La iteración 026 añade sellado de secretos, simulación geométrica de agua y
-extremos provisionales al análisis privado; el VPK 026 empaqueta el exportador
-de mundo ACT_ONE sin recursos comerciales. Sigue pendiente la paridad exacta,
-las entidades funcionales y validar el recorrido en Vita3K o hardware.
-
-**Entrega vigente: 065.** El log ACT_ONE distingue entidades con soporte de
-BreakableWall/Boulder aún pendientes; el smoke requiere cero tipos pendientes
-en los tres pisos actuales. VPK compilado, pero Vita3K no llega a abrir
-interfaz ni log. [Iteración 065](docs/ITERATION65.md).
-
-**Entrega vigente: 064.** El paquete de campaña valida la tabla VLT1 completa
-antes de aceptar loot; VPK recompilado con VitaSDK. Vita3K aislado sigue sin
-iniciar y las rutas/mapas de la campaña son provisionales. [Iteración 064](docs/ITERATION64.md).
+Docs: [ROADMAP](docs/ROADMAP.md) · [VERIFICADO](docs/VERIFICADO.md) (Spanish).

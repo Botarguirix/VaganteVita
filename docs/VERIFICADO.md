@@ -1,0 +1,98 @@
+# Verificado en hardware (Vita .48, PCH-1001, FW 3.65)
+
+| Fecha | Build | Qué | Resultado |
+|---|---|---|---|
+| 17-12-2026 | 00.01 (002) | Instala y arranca `VGNT00001` | ✅ |
+| 17-12-2026 | 00.01 (002) | Lee `ux0:data/vagante/data.vra` del usuario, descomprime (62 s, solo la 1.ª vez) e indexa 2700 entradas | ✅ |
+| 17-12-2026 | 00.01 (002) | `gfx/gui/title.png` dibujado con sceGxm (vita2d), ×2 píxel perfecto | ✅ captura `work/capturas/shot_002.png` |
+| 17-12-2026 | 00.01 (002) | 60 fps estables, frame máx. 16,7 ms (solo una textura) | ✅ |
+| 17-12-2026 | 00.01 (002) | Memoria: USER_RW libre 156 MiB, CDRAM libre 89 de 112 MiB tras vita2d + título | ✅ |
+
+Relojes en esa prueba: CPU 333 / bus 222 MHz (sin overclock; GPU dormida a 41 MHz).
+
+## Pendiente (no verificado)
+- Índice: 3,75 s por miles de lecturas pequeñas → guardar el índice en un archivo y leerlo de una vez.
+- Audio, entrada en el juego, cualquier lógica del juego reconstruida.
+
+## 17-12-2026 (tarde) — capa de plataforma
+| Build | Qué | Resultado |
+|---|---|---|
+| 003 | Música `title_theme.ogg` en bucle (stb_vorbis) en el núcleo 3 (CapUnlocker) | ✅ suena según el registro; **1,08–1,27 ms/frame: por encima de 1 ms** [CPU-bound: Vorbis por software] |
+| 004 | Índice guardado de `data.vra` | ✅ 41 ms (antes 3,75 s) |
+| 004–008 | Batcher propio con shaders de vitashark | ❌ "fatal internal error" incluso con un shader mínimo → se cambia a vitaGL |
+| 009 | vitaGL: 3001 quads con color por vértice, 1 llamada | ✅ 60 fps, CPU 2 ms |
+| 011 | Fachada `sf::` (Sprite, RectangleShape con contorno, CircleShape, View 480×272 → ×2) | ✅ captura `shot_011.png`; 1500 sprites en 4 llamadas, 60 fps, CPU 6 ms a 333 MHz |
+
+Memoria: vitaGL toma la VRAM y la RAM libres restantes para sus pools (libre tras iniciar: 15 MiB USER_RW, 0 CDRAM);
+el heap de newlib es de 160 MiB. Hay que medir el uso real dentro de los pools de vitaGL.
+Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, texto/fuentes.
+| 012 | Música AAC por hardware (`sceAudiodec`), 32 temas convertidos en el PC con ffmpeg desde la copia del usuario | ✅ se decodifica; el chip tarda ~3,05 ms por trama de 23 ms (espera, no CPU) |
+| 013 | Decodificador AAC en su hilo (núcleo 2) + anillo de 370 ms; mezclador en el núcleo 3 | ✅ **audio 0,08 ms de CPU por frame** (antes 1,1–1,3 ms con Vorbis); 1 corte al arrancar (anillo vacío) |
+| 014 | `sf::Text`/`sf::Font` con `gfx/font/Tiny_04b.ttf` del usuario (atlas bajo demanda, contorno) | ✅ captura `shot_014.png`, texto nítido a ×2 |
+| 014 | `sf::Joystick` (mando de la Vita) + `sf::Sound`: 2 pulsaciones de X enviadas por el agente | ✅ registradas y con sonido `confirm1.wav` lanzado; 60 fps; audio 0,08 ms |
+| 014 | `sf::Music` → AAC por hardware | ✅ sin cortes (el anillo ya no arranca vacío al cambiar de ruta) |
+
+## Builds 015–017: prototipo jugable (17-12-2026, .48, 333 MHz CPU sin overclock)
+- 015: rooms.json, palettes.json y attacks.json leídos de las tablas del final de data.vra. Piso de 4×3 salas reales del acto 1 dibujado por capas (fondo, lejano, medio, frente y cercano), 60 fps. El sprite del jugador no cargaba por una ruta mal puesta.
+- 016: caballero (`knight/1/`) dibujado; rooms.json (359 salas) se lee en el núcleo 1 en 1,18 s mientras se ve el título, y el piso se genera en 0,1 ms. 59,9 fps, 8 llamadas de dibujo, lote de 2,0 ms. Captura: shot_016.png.
+- 017: movimiento VISTO en la consola con entrada del agente: x 184→100 al correr a la izquierda, y salto/subida a y 112→96, en suelo. Colisión con paredes y suelo correcta en esta prueba.
+- Pendiente de ver: llegar a la puerta de salida y que cree un piso nuevo (falta probarlo a mano), las plataformas de un solo sentido y el salto variable.
+- Constantes provisionales: aceleración, velocidad máxima y caja del jugador (la gravedad 0,16 y el salto 3,5 salen del original).
+- [CPU-bound] Hay un tirón único de ~1,15 s en el primer frame del título (texturas o atlas de la fuente). Además se pierde un frame (33 ms) cada pocos segundos; la causa no está identificada.
+
+## Builds 018–024: combate y partidas automáticas (17-12-2026, .48, 333 MHz sin overclock)
+- Añadido: ataque con Cuadrado (golpe del caballero y tajo), rata, limo y murciélago con sus sprites, vida de 6 puntos con parpadeo de invulnerabilidad, muerte y reinicio, pinchos (en el acto 1 no hay ninguno), escaleras (tesela 3), bajar de plataformas con abajo+X. El agua (tesela 9) se trata como aire.
+- Piloto automático (un `ux0:data/vagante/piloto-*.cfg`): busca el camino a la salida por casillas (andar, caer, saltar hasta 2 teselas, escaleras, plataformas) y ataca a lo que tiene delante. Si se atasca, prohíbe ese paso y busca otro camino; tras 6 atascos abandona el piso.
+- 023, VISTO: 4 min de partida sola, 30 pisos superados, 65 bajas, 32 golpes recibidos, 5 muertes con reinicio, 59,7 fps estables, lógica 0,02 ms. GIF: work/capturas/partida_023.gif.
+- 024, VISTO: partida manual con botones enviados por el agente; correr, saltar y atacar mueven al jugador (x 344→460→340, y 48→144). GIF: partida_024.gif.
+- Cómo se arreglaron los fallos:
+  - No había camino porque faltaban escaleras y bajar de plataformas.
+  - El piloto se quedaba quieto atacando a enemigos de otra altura.
+  - Bajar de una plataforma duraba solo un frame (ahora hay un temporizador de 14).
+  - Tras morir se repetían los mismos pisos; la semilla se cambia ahora al morir, pero esto aún no se ha comprobado en la consola.
+- [CPU-bound] Mi generador provisional deja pisos sin conexión (17 de 60 en simulación); se descartan y se genera otro (0,3–7 ms). Hay que reconstruir el LevelGenerator original.
+- Sigue habiendo un frame perdido de 33 ms cada pocos segundos; la causa no está identificada.
+
+## Builds 025–030: generador propio a tamaño real y frame perdido (17-12-2026, .48, 333 MHz)
+- Generador propio, no copiado del original: árbol de salas aleatorio sobre la rejilla del acto (acto 1: 10×8 salas, 100×64 teselas, según act_specifications de rooms.json). Entrada arriba y salida abajo con las claves 256/512 de rooms.json; luego comprueba el alcance y repara cambiando salas.
+- VISTO: los pisos se generan en 9–72 ms con 0–28 reparaciones; caminos del piloto de 43–165 casillas, calculados en 3–6 ms.
+- 030, VISTO: el piloto supera pisos del tamaño real (54 s y 20,6 s), muere y vuelve a empezar con pisos distintos (comprobado el cambio de semilla).
+- Frame perdido de 33 ms, RESUELTO y VISTO: lo causaba el registro, que escribía en ux0 desde el hilo principal [bandwidth-bound]. Ahora escribe un hilo en el núcleo 1 cada 250 ms. El frame máximo pasó de 30–43 ms a 16,8 ms en 29 de 34 ventanas de 5 s.
+- Pendiente:
+  - [CPU-bound] Generar el piso en el hilo principal provoca un tirón de 60–85 ms al cambiar de piso; hay que generar el siguiente piso por adelantado en el núcleo 1.
+  - Los valores reales de jugador y enemigos siguen siendo provisionales, porque en el descompilado la estructura de los datos sale mal recuperada (campos "_padding_").
+- Banderas del piloto: `piloto-<etiqueta>.cfg`, porque el agente no deja sobrescribir un archivo ni reutilizar un nombre enviado a la papelera.
+
+## Builds 031–032: piso siguiente por adelantado (17-12-2026, .48, 333 MHz)
+- El hilo `vg_floor` (núcleo 1, prioridad 150) genera el piso siguiente mientras se juega el actual. También genera el piso 1 durante el título y el piso 1 de la partida nueva durante la pantalla de muerte. Al cambiar de piso, el hilo principal solo intercambia los vectores, coloca a los enemigos y calcula el camino del piloto.
+- Las semillas no cambian (seed + piso·7919 + intento·31337). Un piso se descarta si `Level::build` no llega a la salida; antes se usaba `bot.plan`, que podía arrastrar aristas prohibidas del piso anterior.
+- `Level::reach` ya no usa una cola `static`, porque ahora lo llaman dos hilos a la vez.
+- 031, VISTO: el cambio de piso cuesta 4,6 ms en el hilo principal (antes 25–85 ms). 59,9 fps y frame máximo de 16,8–16,9 ms en todas las ventanas.
+- Fallos de la 031:
+  - El piso 1 salió de 4×3 salas porque se pidió antes de leer rooms.json. Ahora `buildFloor` espera a que esté leído.
+  - El piloto pasó 4 min yendo y viniendo, con 100 desvíos y un solo atasco. El progreso se mide ahora por lo que queda de camino.
+- 032, VISTO, 2 min de partida:
+  - El piso 1 sale de 100×64 teselas.
+  - Los 5 cambios de piso (contando el de después de la muerte) llegaron preparados de antemano, sin espera, y costaron 3,6–4,9 ms. El hilo tarda 9–21 ms en cada piso.
+  - El piloto abandona un piso tras 6 atascos, en vez de quedarse en bucle.
+- Pendiente:
+  - Sin camino, el piloto replanifica en cada frame (607 veces en ~10 s, 1–5 ms cada una) [CPU-bound]. Hay que espaciar los intentos.
+  - Siguen apareciendo frames de ~84 ms, unos cada 10–20 s, con la lógica en 0,05 ms: no los causan ni la lógica ni el cambio de piso. Ya ocurría en la 030. Causa sin identificar (¿subida de texturas o del atlas de la fuente en vitaGL?).
+
+## Builds 033–034: tirones de ~84 ms, RESUELTOS (17-12-2026, .48, 333 MHz)
+- 033: se registra un desglose de cada frame de más de 40 ms. Todo el tiempo se iba en el lote de dibujo (82–85 ms), sin texturas nuevas: era el atlas de la fuente. Cada carácter nuevo del HUD (el primer "7" de las bajas, por ejemplo) se subía con `tex.update` a una textura que la GPU estaba usando, y vitaGL esperaba [GPU-bound].
+- 034, VISTO: el atlas se precarga al arrancar (ASCII + acentos, con y sin contorno, 140 ms). En 3 min, ningún frame lento: frame máximo de 16,8–16,9 ms en las 44 ventanas.
+- Regla para la capa: no modificar texturas a mitad de partida; precargar o usar otra página.
+- Visto en las capturas, sin resolver: unas "W" y "S" cian sobre algunas teselas (¿marcadores del editor en rooms.json, o el agua que se trata como aire?).
+- Pendiente: el primer frame del título sigue tardando 1,83 s, todo en el lote.
+
+## Build 035: marcas del editor y agua (17-12-2026, .48)
+- Las "W" y "S" cian son marcas del editor en la capa media: la 160 ("W") está en todas las teselas de agua (tipo 9) y la 161 ("S") en las de tienda (tipo 8). Según `LevelGenerator::addTileEntities`, el original crea un `Shop` en cada tesela de tipo 8 (la marca 161 o 162 elige la variante) y genera el agua con `Level::generateWater`. En los 12 actos de rooms.json solo aparecen la 160 y la 161.
+- 035, VISTO: ya no se dibujan las marcas 160–163. El agua es provisional y propia (azul translúcido con oleaje en la superficie, dibujado por delante del jugador). 59,9 fps, frame máximo de 16,8–16,9 ms. Capturas: partida_035/f13.png y f29.png.
+- Pendiente: el agua sigue sin física (se cruza como aire) y aún no hay tienda.
+
+## Builds 036–038: tirón del primer frame del título, RESUELTO (17-12-2026, .48)
+- 036: el primer `glDrawArrays` con textura tardaba 858 ms (vitaGL prepara el shader de función fija en el primer dibujo con ese estado). El resto, hasta 1,85 s, también se iba dentro del primer lote.
+- 037: se dibuja un frame oculto de calentamiento (sprite, texto con contorno, rectángulo y tesela) al terminar de cargar, mientras rooms.json se lee en el núcleo 1 (1,86 s). VISTO: el primer frame visible ya es normal (frame máximo de 16,7 ms en la primera ventana), pero aparecía 1 corte de audio porque la música empezaba antes del bloqueo.
+- 038, VISTO: la música empieza después del calentamiento. 0 cortes, frame máximo de 16,8–16,9 ms desde la primera ventana.
+- El arranque total no cambia (~7,2 s hasta el título): el tiempo pasa del primer frame a la carga. Para recortarlo habría que guardar los shaders en caché; vitaGL trae `HAVE_SHADER_CACHE`, pero en esta prueba el shader no se leyó de la caché (falta mirarlo).

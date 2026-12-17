@@ -1,0 +1,39 @@
+// Dibujo por lotes sobre vitaGL (código propio). vitaGL traduce a sceGxm; SFML era OpenGL, así que es la ruta directa.
+// Vértice: posición en píxeles del destino (la CPU ya aplicó transformación y vista), UV normalizada, color RGBA8.
+// Todo lo que comparte textura y mezcla sale en una sola llamada glDrawArrays.
+#pragma once
+#include <cstdint>
+#include <cstddef>
+
+struct GfxVertex { float x, y, u, v; uint32_t rgba; };  // 20 bytes; rgba en memoria = R,G,B,A
+
+struct GfxTexture {
+    unsigned id = 0;
+    int w = 0, h = 0;
+    bool smooth = false;
+};
+
+enum class Blend { Alpha, Add, Multiply, None };
+
+namespace gfx {
+bool init();
+void beginFrame();                 // limpia la pantalla
+void endFrame();                   // vacía el lote y presenta (espera 1 vblank)
+GfxTexture* createTexture(int w, int h, const void* rgba);
+GfxTexture* loadPng(const uint8_t* data, size_t size);
+void updateTexture(GfxTexture* t, int x, int y, int w, int h, const void* rgba);
+void destroyTexture(GfxTexture* t);
+// Reserva n vértices del lote (tex nullptr = sin textura). quads: cada 4 vértices un quad; si no, triángulos.
+GfxVertex* reserve(const GfxTexture* tex, Blend b, unsigned n, bool quads);
+void flush();
+void setClearColor(float r, float g, float b);
+// Destino de dibujo: nullptr = pantalla 960x544
+struct Target;
+Target* createTarget(int w, int h);
+GfxTexture* targetTexture(Target* t);
+void bindTarget(Target* t);
+unsigned drawCalls();
+unsigned vertices();
+size_t textureBytes();
+unsigned texturesCreated();   // texturas creadas desde el arranque (para cazar subidas a mitad de partida)
+}
