@@ -229,3 +229,14 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **No verificado:** el ácido del gusano no acertó ni una vez (17 lanzados); el picado del dragón en una captura; el
   orden de los fotogramas del gusano (se usa el primero, girado). Todos los valores y comportamientos de los jefes son
   provisionales, sin comparar con el PC.
+
+## Builds 103–110: armas y clases (18-12-2026, .48)
+- **Clase elegida por `clase-*.cfg`**, VISTO (registro 103, 107): maestro de bestias con 70 de vida y arco; mago con 60 y
+  varita de fuego; sprites de la clase en pantalla (captura 106: el maestro de bestias).
+- **Arco**, VISTO (registro 106): 11 tensados, 10 flechas, 4 aciertos.
+- **Hechizos**, VISTO (registro 107 y 110, captura 110: proyectil mágico): aciertan y matan.
+- **Cambio de arma**, VISTO (registro 110, `ARMA=ciclo`): espadas, `sword-black` y `thunder-hammer` (pesadas),
+  `unarmed`, varitas; 60 fps.
+- **No verificado:** L/R con el mando de verdad (la inyección de R del agente no llega); la postura del arco y del golpe
+  pesado en una captura de cerca; la ballesta y el cuerpo a cuerpo en pantalla. Emparejamiento arma → guion, arma
+  inicial y daño de los hechizos: provisionales.

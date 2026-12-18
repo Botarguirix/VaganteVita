@@ -8,6 +8,7 @@
 #include "../sf/Window.hpp"
 #include "combat.h"
 #include <map>
+#include <string>
 #include <memory>
 #include <cstdint>
 #include <vector>
@@ -77,9 +78,21 @@ struct Actor {
     std::vector<const Actor*> struck;    // a quién ha tocado ya el golpe en curso (un acierto por golpe y objetivo)
 };
 
+// Clases (Player::PlayerClass del PDB) con sus atributos (PlayerCustomizer::setStartingAttributes). La carpeta de sprites
+// del maestro de bestias es «ranger». El arma inicial es elección propia (provisional): el kit del original no está medido.
+struct ClassDef { const char* name; const char* folder; int str, dex, vit, spd, sta, intel, luk; const char* weapon; };
+const int NumClasses = 5;
+const ClassDef& classDef(int c);
+
+// Proyectiles: 0 fuego del dragón, 1 ácido del gusano, 2 flecha, 3 proyectil mágico, 4 bola de fuego, 5 rayo de hielo,
+// 6 disparo de vara
+enum ShotKind { ShotDragonFire, ShotAcid, ShotArrow, ShotMagic, ShotFire, ShotIce, ShotRod };
+
 class Player : public Actor {
 public:
-    Player() { team = TeamPlayer; hp = maxHp = 100; }   // caballero: VIT 5 → 5·10 + 50 (Player::updateStats)
+    Player() { team = TeamPlayer; hp = maxHp = 100; }
+    void setClass(int c);                      // atributos, vida (VIT·10 + 50, Player::updateStats) y arma inicial
+    void setWeapon(const game::WeaponDef* w);
     void reset(sf::Vector2f p);
     void step(const Level& lv, const Pad& pad, float frames);
     void draw(sf::RenderTarget& t) const;
@@ -88,6 +101,14 @@ public:
     float animT = 0, idleT = 0, attackT = -1, dropT = 0;
     int meleeDamage = 3;                       // caballero: STR 3·0,5 + DEX 2·0,25 + 1
     bool justJumped = false, justLanded = false, justSwung = false;
+    int cls = 0;
+    const game::WeaponDef* weapon = nullptr;
+    float castT = -1;                          // varitas y varas: lanzando un hechizo (frames)
+    bool released = false;                     // arco: ya se soltó la flecha de este tensado
+    unsigned draws = 0, cancels = 0, casts = 0;  // registro: tensados, soltados sin fuerza, hechizos
+    struct ShotReq { bool want = false; int kind = 0; sf::Vector2f pos, vel; int minD = 1, maxD = 1; float kb = 0; } shot;
+    bool ranged() const { return weapon && (weapon->type & (game::W_BOW | game::W_XBOW)); }
+    bool caster() const { return weapon && (weapon->type & (game::W_WAND | game::W_ROD)); }
 };
 
 // Monstruos: un tipo por clase del original (Entity::EntityType), con su ficha en una tabla (kMonsters, proto.cpp).
@@ -121,9 +142,9 @@ struct Enemy : Actor {
 // Proyectil (bola de fuego del dragón, ácido del gusano): también un Actor, en la misma lista.
 struct Shot : Actor {
     Shot() { what = 2; }
-    int kind = 0;             // 0 fuego, 1 ácido
+    int kind = 0;             // ShotKind
     int minDmg = 1, maxDmg = 1;
-    float life = 0, anim = 0;
+    float life = 0, anim = 0, kb = 0;
     bool gone = false;
 };
 
@@ -155,6 +176,10 @@ public:
     sf::Vector2f playerPos() const { return player_.b.pos; }
     bool playerOnGround() const { return player_.b.onGround; }
     int playerHp() const { return player_.hp; }
+    unsigned playerDraws() const { return player_.draws; }
+    unsigned playerCancels() const { return player_.cancels; }
+    unsigned playerCasts() const { return player_.casts; }
+    const char* playerWeapon() const { return player_.weapon ? player_.weapon->name.c_str() : "-"; }
     unsigned floorNum() const { return floor_; }
     unsigned kills = 0, deaths = 0, floorsCleared = 0, hitsTaken = 0, floorsRejected = 0;
     unsigned enemiesAlive() const;
@@ -168,7 +193,10 @@ public:
     // lista de entidades: golpes resueltos en el bucle común, por bando del que golpea
     unsigned strikesByPlayer = 0, strikesByMonsters = 0, actorsMax = 0;
     // jefes
-    int testBoss = 0;                     // jefe-*.cfg: 1 rey goblin, 2 dragón, 3 gusano en el piso 1, junto al jugador
+    int testBoss = 0;
+    int playerClass = 0;                  // clase-*.cfg o el título (izquierda/derecha)
+    std::string startWeapon;              // arma-*.cfg: arma inicial en vez de la de la clase
+    unsigned playerShots = 0, playerShotHits = 0, weaponSwaps = 0;                     // jefe-*.cfg: 1 rey goblin, 2 dragón, 3 gusano en el piso 1, junto al jugador
     unsigned bossesMet = 0, bossesKilled = 0, bossActions = 0, bossHits = 0, shotsFired = 0, shotHits = 0, summons = 0;
     int bossHpLeft = -1;
     float bossFightS = 0;
@@ -193,7 +221,10 @@ private:
     void spawnBoss(EnemyKind k, sf::Vector2f near);
     void stepBoss(Enemy& e, sf::Vector2f d, const sf::FloatRect& pb, float f);
     void stepShots(float f);
-    void fire(int kind, sf::Vector2f from, sf::Vector2f vel, int minDmg, int maxDmg);
+    void fire(int kind, sf::Vector2f from, sf::Vector2f vel, int minDmg, int maxDmg, Team team = TeamMonster, float kb = 0);
+    bool hittable(const Actor& t) const;
+    void cycleWeapon(int dir);
+    float botBowT_ = 0;
     void drawBoss(const Enemy& e, sf::Color c);
     bool bossAlive() const;
     std::vector<Actor*> actors_;          // jugador, monstruos y proyectiles: se rehace cada frame
@@ -226,7 +257,7 @@ private:
     uint32_t seed_ = 1, restartSeed_ = 1, dmgRng_ = 0x9e3779b9;
     unsigned floor_ = 0;
     bool prevAttackTest_ = false;
-    bool prevX_ = false, prevStart_ = false, prevSelect_ = false;
+    bool prevX_ = false, prevStart_ = false, prevSelect_ = false, prevL_ = false, prevR_ = false, prevLeft_ = false, prevRight_ = false;
     float titleT_ = 0, deadT_ = 0, floorT_ = 0;
     bool resReady_ = false;   // texturas y sonidos del prototipo ya enlazados desde el ResourceManager
     uint64_t resT0_ = 0;
@@ -242,6 +273,8 @@ struct Assets {
     sf::Texture kStand, kWalk, kPrepHop, kJump, kChargeAtk, kRoar, kHurt, kDead;                  // rey goblin
     sf::Texture dFly, dSpit, dDive, dFall, dLaunch, dHurt, dDead, dSleep, fireball;                // dragón
     sf::Texture wHead, wBody, wSpit;                                                              // gusano
+    std::map<std::string, sf::Texture> named;   // por nombre en data.vra: sprites de las clases y de los proyectiles
+    const sf::Texture& get(const std::string& name);
     sf::Texture weapons;   // gfx/items/items-weapons.png (hoja de armas de attacks.json)
     void request();                  // las pide al ResourceManager (núcleo 2)
     bool bind(bool loadMissing);     // las enlaza si ya están; loadMissing: las que falten, a la antigua (hilo principal)

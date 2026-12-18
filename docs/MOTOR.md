@@ -78,4 +78,20 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
      fotogramas de 32×32 aún no sé cómo se ordenan, así que se usa el primero girado.
    - **Pendiente de comparar en el PC:** todo lo anterior; qué bola de fuego usa el dragón; si el gusano tiene cuerpo
      golpeable; en qué piso del acto sale el jefe.
-6. Más armas y clases (pícaro, mago…), proyectiles del jugador.
+6. ✅ (builds 103–110) **Armas y clases.**
+   - **Tipo de arma:** `type-flags` = `WeaponProperties::TypeFlags` del PDB (espada 1, daga 2, varita 4, arco 8,
+     ballesta 16, vara 32, cuerpo a cuerpo 64, maza 128, mangual 256). El archivo no dice qué guion usa cada arma; mi
+     emparejamiento (provisional): arco → `player-draw-bow`, ballesta → `player-draw-xbow`, cuerpo a cuerpo →
+     `player-cqc-up`, daga y lanza → `player-stab`, pesadas → `player-heavy-swing`, el resto → `player-swing`.
+   - **Arco y ballesta** (`manual-attack-stop`): mientras se mantiene el botón el guion se para en el último fotograma de
+     tensar (`bow-draw-frames`); al soltar sale la flecha con su daño (`projectile-damage-min/max`). Provisional: con
+     menos del 25 % de tensado no sale; velocidad 2 + 4 × tensado; cae 0,03 por frame; sprite `projectiles/dart.png`.
+   - **Varitas y varas:** no tienen guion; lanzan un hechizo con los sprites «casting» y «cast_released» de la clase.
+     Por `wand-type-flags`: fuego → bola de fuego, hielo → rayo de hielo, el resto → proyectil mágico; las varas,
+     `magic-rod.png`. Daño provisional 2–4 + INT/3 (mago: 5–7).
+   - **Clases** (`Player::PlayerClass`): caballero, pícaro, mago, desposeído, maestro de bestias (carpeta «ranger»),
+     con los atributos de `setStartingAttributes` y vida VIT·10 + 50. Los sprites del guion se cambian a la carpeta de
+     la clase. Arma inicial elegida por mí: espada, daga, varita de fuego, sin arma, arco.
+   - **Pendiente de comparar en el PC:** el emparejamiento arma → guion, el arma inicial de cada clase, el daño de los
+     hechizos y la velocidad de las flechas.
+7. Objetos e inventario: recoger armas en vez de cambiarlas con L/R.

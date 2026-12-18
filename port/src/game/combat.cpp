@@ -42,6 +42,10 @@ bool GameData::load(Vra& vra) {
             s.wielderW = inum(o, "weilder-sprite-width"); s.wielderH = inum(o, "weilder-sprite-height");
             s.anchorX = num(o, "weilder-anchor-x", 0.5f); s.anchorY = num(o, "weilder-anchor-y", 1);
             s.overhead = flag(o, "is-overhead-swing");
+            s.bowDraw = inum(o, "bow-draw-frames"); s.manualStop = flag(o, "manual-attack-stop");
+            s.overlay = str(o, "weilder-overlay-sprite-name");
+            s.aimArm = str(o, "aim-arm-sprite-name"); s.aimArmW = inum(o, "aim-arm-sprite-width"); s.aimArmH = inum(o, "aim-arm-sprite-height");
+            s.aimArmAX = num(o, "aim-arm-anchor-x", 0.5f); s.aimArmAY = num(o, "aim-arm-anchor-y", 0.5f);
             if (const JVal* ks = o.get("keyframes"))
                 for (auto& k : ks->a) {
                     KeyFrame f;
@@ -50,6 +54,8 @@ bool GameData::load(Vra& vra) {
                     f.ox = num(k, "origin-x"); f.oy = num(k, "origin-y"); f.deg = num(k, "origin-degrees");
                     f.durFactor = num(k, "weapon-duration-factor", 1);
                     f.scaleX = num(k, "weapon-gfx-scale-x", 1); f.scaleY = num(k, "weapon-gfx-scale-y", 1);
+                    f.projX = num(k, "projectile-mid-x"); f.projY = num(k, "projectile-mid-y");
+                    f.aimX = num(k, "aim-origin-x"); f.aimY = num(k, "aim-origin-y");
                     readShapes(k, f.shapes);
                     s.keys.push_back(std::move(f));
                 }
@@ -62,6 +68,9 @@ bool GameData::load(Vra& vra) {
             w.frame = inum(o, "sprite-frame"); w.w = inum(o, "sprite-width"); w.h = inum(o, "sprite-height");
             w.anchorX = num(o, "sprite-anchor-x"); w.anchorY = num(o, "sprite-anchor-y");
             w.perFrame = std::max(1, inum(o, "per-frame-duration", 1)); w.heavy = flag(o, "heavy");
+            w.type = inum(o, "type-flags"); w.wandFlags = inum(o, "wand-type-flags"); w.rodFlags = inum(o, "rod-type-flags");
+            w.projMin = inum(o, "projectile-damage-min"); w.projMax = std::max(w.projMin, inum(o, "projectile-damage-max"));
+            w.projKnock = num(o, "projectile-knockback");
             readShapes(o, w.shapes);
             weapons_.push_back(std::move(w));
         }
@@ -77,6 +86,16 @@ const AttackScript* GameData::attack(const std::string& n) const {
 const WeaponDef* GameData::weapon(const std::string& n) const {
     for (auto& w : weapons_) if (w.name == n) return &w;
     return nullptr;
+}
+
+const AttackScript* GameData::scriptFor(const WeaponDef& w) const {
+    if (w.type & (W_WAND | W_ROD)) return nullptr;
+    if (w.type & W_BOW) return attack("player-draw-bow");
+    if (w.type & W_XBOW) return attack("player-draw-xbow");
+    if (w.type & W_CQC) return attack("player-cqc-up");
+    if ((w.type & W_DAGGER) || w.name.compare(0, 5, "spear") == 0) return attack("player-stab");
+    if (w.heavy) return attack("player-heavy-swing");
+    return attack("player-swing");
 }
 
 bool polyHitsBox(const std::vector<sf::Vector2f>& poly, const sf::FloatRect& box) {
@@ -117,8 +136,17 @@ float Attack::total() const {
     return t;
 }
 
+bool Attack::drawn() const { return s_ && s_->manualStop && hold_ && s_->bowDraw > 0 && key_ >= s_->bowDraw - 1; }
+float Attack::charge() const {
+    if (!s_ || s_->bowDraw <= 0) return 1;
+    float need = 0;
+    for (int k = 0; k < s_->bowDraw && k < (int)s_->keys.size(); k++) need += duration(k);
+    return std::min(1.f, t_ / std::max(1.f, need));
+}
+
 void Attack::step(float f) {
     if (!s_) return;
+    if (drawn()) { inKey_ = 0; return; }   // tenso: esperar a soltar
     t_ += f; inKey_ += f;
     while (s_ && inKey_ >= duration(key_)) {
         inKey_ -= duration(key_);

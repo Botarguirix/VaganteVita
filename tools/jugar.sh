@@ -7,6 +7,7 @@
 #   Con SEMILLA=<número> en el entorno: sube semilla-<etiqueta>.cfg y el mundo es siempre el mismo (mundo fijo).
 #   Con ACTO=1 en el entorno: sube acto-<etiqueta>.cfg (a los 5 s carga todo lo del acto 1 y lo mide).
 #   Con JEFE=<1 rey goblin, 2 dragón, 3 gusano> en el entorno: sube jefe-<etiqueta>.cfg (el jefe sale en el piso 1).
+#   Con CLASE=<0-4> / ARMA=<nombre> en el entorno: suben clase-<etiqueta>.cfg / arma-<etiqueta>.cfg.
 #   Con CAJAS=1 en el entorno: sube cajas-<etiqueta>.cfg (dibuja las formas de golpe y las cajas de los cuerpos).
 #   Con SUBIDA=<ms> en el entorno: sube subida-<etiqueta>.cfg (presupuesto de subida a la GPU por frame; 1 por defecto).
 #   Con DXT=1 en el entorno: sube dxt-<etiqueta>.cfg (texturas en DXT5 con caché en ux0).
@@ -27,6 +28,12 @@ if [ -n "${RECURSOS:-}" ]; then
 fi
 if [ -n "${CAJAS:-}" ]; then
   printf '1' > /tmp/vg_cajas; $A fs upload --yes /tmp/vg_cajas "$D/cajas-$TAG.cfg" >/dev/null
+fi
+if [ -n "${CLASE:-}" ]; then
+  printf '%s' "$CLASE" > /tmp/vg_clase; $A fs upload --yes /tmp/vg_clase "$D/clase-$TAG.cfg" >/dev/null
+fi
+if [ -n "${ARMA:-}" ]; then
+  printf '%s' "$ARMA" > /tmp/vg_arma; $A fs upload --yes /tmp/vg_arma "$D/arma-$TAG.cfg" >/dev/null
 fi
 if [ -n "${JEFE:-}" ]; then
   printf '%s' "$JEFE" > /tmp/vg_jefe; $A fs upload --yes /tmp/vg_jefe "$D/jefe-$TAG.cfg" >/dev/null
@@ -66,6 +73,8 @@ sleep 3
 [ -n "${SEMILLA:-}" ] && $A fs move "$D/semilla-$TAG.cfg" "$D/usado-semilla-$TAG.cfg" >/dev/null 2>&1
 [ -n "${RECORRIDO:-}" ] && $A fs move "$D/recorrido-$TAG.cfg" "$D/usado-recorrido-$TAG.cfg" >/dev/null 2>&1
 [ -n "${CAJAS:-}" ] && $A fs move "$D/cajas-$TAG.cfg" "$D/usado-cajas-$TAG.cfg" >/dev/null 2>&1
+[ -n "${CLASE:-}" ] && $A fs move "$D/clase-$TAG.cfg" "$D/usado-clase-$TAG.cfg" >/dev/null 2>&1
+[ -n "${ARMA:-}" ] && $A fs move "$D/arma-$TAG.cfg" "$D/usado-arma-$TAG.cfg" >/dev/null 2>&1
 [ -n "${JEFE:-}" ] && $A fs move "$D/jefe-$TAG.cfg" "$D/usado-jefe-$TAG.cfg" >/dev/null 2>&1
 [ -n "${SUBIDA:-}" ] && $A fs move "$D/subida-$TAG.cfg" "$D/usado-subida-$TAG.cfg" >/dev/null 2>&1
 [ -n "${ACTO:-}" ] && $A fs move "$D/acto-$TAG.cfg" "$D/usado-acto-$TAG.cfg" >/dev/null 2>&1

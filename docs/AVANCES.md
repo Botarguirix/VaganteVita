@@ -4,6 +4,29 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Todas las armas y cinco clases (builds 103–110)
+- **Armas:** las 48 de `attacks.json` se pueden llevar (menos las de lanzar y las de monstruos). El tipo sale de
+  `type-flags` (enum `TypeFlags` del PDB) y de él, el guion (emparejamiento propio): tajo, estocada, golpe pesado con
+  sus brazos encima, cuerpo a cuerpo, arco y ballesta.
+  - Arco y ballesta se tensan mientras se mantiene el botón y disparan al soltar, con el daño del arma (arco 3–7).
+  - Varitas y varas lanzan un hechizo (bola de fuego, hielo o proyectil mágico; daño provisional por INT).
+  - Flechas y hechizos son proyectiles del bando del jugador en la misma lista que los de los monstruos.
+- **Clases:** caballero, pícaro, mago, desposeído y maestro de bestias, con sus atributos, su vida (VIT·10 + 50), sus
+  sprites y un arma inicial (elegida por mí). Se elige en el título con izquierda/derecha; la vida y el arma se ven
+  en el marcador.
+- **Pruebas:** `CLASE=n`, `ARMA=nombre` o `ARMA=ciclo` (cambia de arma cada 4 s). L/R cambian de arma con el mando.
+- **Problema de compilación:** `vita-elf-create` volvió a caerse (0xC0000374). Causa real: el segmento de código medía
+  0xff8fc, justo por debajo de 1 MiB, y los datos del módulo que añade la herramienta lo pasaban por encima del
+  segmento siguiente (0x81100000). Un relleno de 8 KB que sí se usa (`kRelleno`, `main.cpp`) lleva el código a
+  0x101814 y los datos a 0x81120000. Anotado en `_VitaComun`.
+- **Arreglos por el camino:** en `cajas-*.cfg` el «quieto 30 s» borraba también el ataque; el piloto con arco solo
+  apunta de pie y con el blanco a la vista.
+- **Medido en la .48** (60 fps en todas):
+  - 106 maestro de bestias en cajas: 11 tensados, 10 flechas, 4 aciertos;
+  - 107 mago: 3 hechizos, 3 aciertos, 2 bajas;
+  - 110 `ARMA=ciclo`: recorre espadas, armas pesadas, sin arma y varitas; 46 hechizos y 17 aciertos.
+- **Sin verificar:** L/R con el mando de verdad; el agente inyecta R (0x200) y el juego no lo ve, igual con L1/R1.
+
 ## 18-12-2026 — Lista de entidades y jefes del acto 1 (builds 098–102)
 - **Lista de entidades:** jugador, monstruos y proyectiles tienen una base común (`Actor`: cuerpo, vida, bando, golpe en
   curso). Cada frame van a una sola lista y un único bucle resuelve los golpes entre bandos; el del jugador y el del

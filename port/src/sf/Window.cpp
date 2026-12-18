@@ -19,7 +19,7 @@ bool btn(uint32_t m) { return (g_pad.buttons & m) != 0; }
 float stick(uint8_t v) { float f = (v - 128) / 127.f * 100.f; return f > 100 ? 100 : f < -100 ? -100 : f; }
 // Orden de botones de un mando de Xbox en SFML/Windows: A B X Y LB RB Back Start LS RS
 const uint32_t kButtons[] = {SCE_CTRL_CROSS, SCE_CTRL_CIRCLE, SCE_CTRL_SQUARE, SCE_CTRL_TRIANGLE,
-                             SCE_CTRL_LTRIGGER, SCE_CTRL_RTRIGGER, SCE_CTRL_SELECT, SCE_CTRL_START, 0, 0};
+                             SCE_CTRL_LTRIGGER | SCE_CTRL_L1, SCE_CTRL_RTRIGGER | SCE_CTRL_R1, SCE_CTRL_SELECT, SCE_CTRL_START, 0, 0};  // L/R: gatillo de la Vita o L1/R1 (mando de PS TV)
 }  // namespace
 
 void vitainput::poll() {

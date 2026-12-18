@@ -110,6 +110,13 @@ static void logMemory(const char* when) {
          when, mi.uordblks / 1048576.0, gfx::textureBytes() / 1048576.0, fm.size_user / 1048576.0, fm.size_cdram / 1048576.0);
 }
 
+// Relleno: vita-elf-create (Windows) se cae con 0xC0000374 según la disposición del ejecutable (ver _VitaComun);
+// cambiar su tamaño mueve lo demás. Se usa en el registro para que --gc-sections no lo quite.
+#ifndef VG_RELLENO
+#define VG_RELLENO 8192
+#endif
+static const char kRelleno[VG_RELLENO] = {1};
+
 int main() {
     sceIoMkdir(DATA_DIR, 0777);
     logOpen(DATA_DIR "/port.log");
@@ -179,6 +186,16 @@ int main() {
                 if (atof(buf) > 0) pumpMs = atof(buf);
                 LOGI("subida a la GPU: %.1f ms por frame por %s", pumpMs, de.d_name);
             }
+            else if (!strncmp(de.d_name, "clase-", 6) || !strncmp(de.d_name, "arma-", 5)) {
+                // clase-*.cfg: número de clase (0 caballero … 4 maestro de bestias); arma-*.cfg: nombre del arma
+                char path[256], buf[48] = {0};
+                snprintf(path, sizeof path, DATA_DIR "/%s", de.d_name);
+                SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+                if (fd >= 0) { sceIoRead(fd, buf, sizeof buf - 1); sceIoClose(fd); }
+                for (char* c = buf; *c; c++) if (*c == '\n' || *c == '\r' || *c == ' ') *c = 0;
+                if (de.d_name[0] == 'c') game.playerClass = atoi(buf); else game.startWeapon = buf;
+                LOGI("%s por %s: %s", de.d_name[0] == 'c' ? "clase" : "arma", de.d_name, buf);
+            }
             else if (!strncmp(de.d_name, "jefe-", 5)) {
                 // jefe de prueba en el piso 1: 1 rey goblin, 2 dragón, 3 gusano
                 char path[256], buf[16] = {0};
@@ -203,7 +220,7 @@ int main() {
             }
         sceIoDclose(dd);
     }
-    LOGI("modo: %s", autoplay ? "piloto automático" : "manual");
+    LOGI("modo: %s (relleno %d)", autoplay ? "piloto automático" : "manual", (int)sizeof kRelleno + ((const volatile char*)kRelleno)[sizeof kRelleno - 1]);
     res::init(&vra);
     res::setDxt(gfx::dxt());   // [video] dxt = 1 → caché DXT5 por grupo en ux0
     game.init(autoplay);   // el prototipo pide sus texturas y sonidos al ResourceManager
@@ -353,6 +370,9 @@ int main() {
                  game.variants, game.recolored, game.recolorMs, game.lurkerBites, game.bomberBlasts, game.mimicWakes, game.specialHits);
             LOGI("lista de entidades: hasta %u a la vez | golpes resueltos en el bucle común: del jugador %u, de monstruos %u",
                  game.actorsMax, game.strikesByPlayer, game.strikesByMonsters);
+            LOGI("armas: %s, %s | tensados %u, sin fuerza %u, hechizos %u | proyectiles del jugador %u, aciertos %u, cambios de arma %u",
+                 proto::classDef(game.playerClass).name, game.playerWeapon(), game.playerDraws(), game.playerCancels(), game.playerCasts(),
+                 game.playerShots, game.playerShotHits, game.weaponSwaps);
             if (game.bossesMet)
                 LOGI("jefes: vistos %u, muertos %u, vida del actual %d, acciones %u, aciertos al jugador %u, proyectiles %u (aciertos %u), invocados %u, combate %.0f s",
                      game.bossesMet, game.bossesKilled, game.bossHpLeft, game.bossActions, game.bossHits, game.shotsFired,

@@ -20,6 +20,7 @@ namespace proto {
 static const char* kTileFiles[5] = {"gfx/tiles-background.png", "gfx/tiles-farground.png", "gfx/tiles-midground.png",
                                     "gfx/tiles-foreground.png", "gfx/tiles-closeground.png"};
 Assets& assets() { static Assets a; return a; }
+const sf::Texture& Assets::get(const std::string& n) { return named[n]; }
 // Las texturas del prototipo, por nombre en data.vra. Se cargan en el núcleo 2 (ResourceManager) mientras se ve el
 // título y se enlazan sin copiarlas cuando están todas.
 static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
@@ -54,6 +55,18 @@ static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
                        {&a.dSleep, "gfx/monster/baby_dragon/unconscious.png"}, {&a.fireball, "gfx/projectiles/fireball_small.png"},
                        {&a.wHead, "gfx/monster/worm/head.png"}, {&a.wBody, "gfx/monster/worm/body.png"},
                        {&a.wSpit, "gfx/monster/worm/spitball.png"}});
+    // sprites de las clases (variante 1) y de los proyectiles del jugador, por nombre
+    static const char* const kClassSprites[] = {"stand", "walk", "jump", "fall", "climb", "swing", "stab",
+        "swing_two_handed_base", "swing_two_handed_arms", "aim", "aim_arm", "casting", "cast_released"};
+    static std::vector<std::string> names;
+    if (names.empty()) {
+        for (int c = 0; c < NumClasses; c++)
+            for (auto sp : kClassSprites) names.push_back(std::string("gfx/classes/") + classDef(c).folder + "/1/" + sp + ".png");
+        for (auto n : {"gfx/projectiles/dart.png", "gfx/projectiles/magic-missile.png", "gfx/projectiles/fireball.png",
+                       "gfx/projectiles/ice-bolt.png", "gfx/projectiles/magic-rod.png", "gfx/items/unarmed.png"})
+            names.push_back(n);
+    }
+    for (auto& n : names) v.push_back({&a.named[n], n.c_str()});
     return v;
 }
 void Assets::request() {
@@ -404,11 +417,43 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
     if (dropT > 0) dropT -= f;
     bool drop = dropT > 0;
     jumpHeld = pad.jump;
-    // Golpe: guion "player-swing" con la espada, de attacks.json (motor propio, hito 3). attackT = frames desde el inicio.
-    if (pad.attack && !attackHeld && attackT < 0) {
-        const game::AttackScript* swingScript = game::gameData().attack("player-swing");
-        const game::WeaponDef* sword = game::gameData().weapon("sword");
-        if (swingScript) { atk.start(swingScript, sword, facingLeft); attackT = 0; justSwung = true; }
+    // Ataque con el arma equipada (attacks.json): guion según el tipo de arma (GameData::scriptFor). attackT = frames
+    // desde el inicio. Arco y ballesta se tensan mientras se mantiene el botón y disparan al soltarlo; varitas y varas
+    // lanzan un hechizo (provisional: tiempos, velocidad y daño propios).
+    if (!weapon) weapon = game::gameData().weapon("sword");
+    if (pad.attack && !attackHeld && attackT < 0 && castT < 0 && weapon) {
+        if (caster()) { castT = 0; justSwung = true; casts++; }
+        else if (const game::AttackScript* sc = game::gameData().scriptFor(*weapon)) {
+            atk.start(sc, weapon, facingLeft); atk.setHold(sc->manualStop); released = false; attackT = 0; justSwung = !sc->manualStop;
+            if (sc->manualStop) draws++;
+        }
+    }
+    if (atk.running() && atk.script()->manualStop && !released && !pad.attack) {
+        released = true; atk.setHold(false);
+        float ch = atk.charge();
+        if (ch >= 0.25f) {   // provisional: menos tensado, no sale la flecha
+            const game::KeyFrame* k = atk.keyFrame();
+            float dir = facingLeft ? -1.f : 1.f;
+            shot.want = true; shot.kind = ShotArrow;
+            shot.pos = b.pos + sf::Vector2f(dir * (k->ox + k->projX * 0.5f), k->oy + k->projY);
+            shot.vel = sf::Vector2f(dir * (2.f + 4.f * ch), 0);
+            shot.minD = weapon->projMin; shot.maxD = weapon->projMax; shot.kb = weapon->projKnock;
+            justSwung = true;
+        } else { atk.stop(); cancels++; }
+    }
+    if (castT >= 0) {
+        float before = castT;
+        castT += f;
+        if (before < 18 && castT >= 18) {   // suelta el hechizo
+            float dir = facingLeft ? -1.f : 1.f;
+            const ClassDef& d = classDef(cls);
+            shot.want = true;
+            shot.kind = (weapon->type & game::W_ROD) ? ShotRod : (weapon->wandFlags & 2) ? ShotFire : (weapon->wandFlags & 4) ? ShotIce : ShotMagic;
+            shot.pos = b.pos + sf::Vector2f(dir * 10, -10);
+            shot.vel = sf::Vector2f(dir * 3.f, 0);
+            shot.minD = 2 + d.intel / 3; shot.maxD = 4 + d.intel / 3; shot.kb = 0.5f;   // provisional: daño del hechizo por INT
+        }
+        if (castT >= 32) castT = -1;
     }
     attackHeld = pad.attack;
     if (atk.running()) { atk.step(f); attackT = atk.running() ? atk.time() : -1; }
@@ -416,7 +461,7 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
     int lx = (int)floorf(b.pos.x / TILE), lyFeet = (int)floorf((b.pos.y - 1) / TILE), lyBelow = (int)floorf((b.pos.y + 1) / TILE);
     bool onLadder = lv.ladder(lx, lyFeet) || lv.ladder(lx, (int)floorf((b.pos.y - 8) / TILE));
     bool ladderBelow = lv.ladder(lx, lyBelow);
-    if (!climbing && ((pad.up && onLadder) || (pad.down && ladderBelow && b.onGround)) && attackT < 0) {
+    if (!climbing && ((pad.up && onLadder) || (pad.down && ladderBelow && b.onGround)) && attackT < 0 && castT < 0) {
         climbing = true; b.pos.x = lx * TILE + TILE / 2.f; if (pad.down) b.pos.y += 2;
     }
     if (climbing) {
@@ -434,6 +479,39 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
 }
 
 
+static const ClassDef kClasses[NumClasses] = {
+    // nombre, carpeta, STR DEX VIT SPD STA INT LUK, arma inicial (provisional)
+    {"Caballero", "knight", 3, 2, 5, 1, 0, 3, 0, "sword"},
+    {"Picaro", "rogue", 1, 4, 3, 1, 0, 3, 1, "dagger"},
+    {"Mago", "mage", 0, 2, 1, 1, 0, 10, 0, "wand-fire"},
+    {"Desposeido", "deprived", 3, 4, 5, 1, 3, 4, 1, "unarmed"},
+    {"Maestro de bestias", "ranger", 3, 2, 2, 1, 1, 1, 1, "bow"},
+};
+const ClassDef& classDef(int c) { return kClasses[(c % NumClasses + NumClasses) % NumClasses]; }
+
+void Player::setClass(int c) {
+    cls = (c % NumClasses + NumClasses) % NumClasses;
+    const ClassDef& d = kClasses[cls];
+    maxHp = hp = d.vit * 10 + 50;                                   // Player::updateStats
+    meleeDamage = (int)(d.str * 0.5f + d.dex * 0.25f + 1);         // pendiente: cómo se suma al daño del arma
+    setWeapon(game::gameData().weapon(d.weapon));
+}
+void Player::setWeapon(const game::WeaponDef* w) { weapon = w; atk.stop(); attackT = -1; castT = -1; }
+
+// Sprite de la clase: "classes/knight/1/swing.png" de un guion → la carpeta de la clase del jugador.
+static const sf::Texture& classTex(int cls, const std::string& scriptSprite) {
+    std::string n = scriptSprite;
+    size_t a = n.find("classes/");
+    if (a != std::string::npos) {
+        size_t b = n.find('/', a + 8);
+        if (b != std::string::npos) n = n.substr(0, a + 8) + classDef(cls).folder + n.substr(b);
+    }
+    return assets().get("gfx/" + n);
+}
+static const sf::Texture& classTex(int cls, const char* sprite) {
+    return assets().get(std::string("gfx/classes/") + classDef(cls).folder + "/1/" + sprite + ".png");
+}
+
 static void drawFrame(sf::RenderTarget& rt, const sf::Texture& tex, int fw, int fh, int frame, sf::Vector2f at, bool flip,
                       sf::Color c = sf::Color::White, float ox = -1, float oy = -1) {
     int cols = std::max(1u, tex.getSize().x / fw), total = std::max(1u, cols * (tex.getSize().y / fh));
@@ -449,31 +527,53 @@ static void drawFrame(sf::RenderTarget& rt, const sf::Texture& tex, int fw, int 
 void Player::draw(sf::RenderTarget& rt) const {
     Assets& a = assets();
     if (hurtT > 0 && ((int)hurtT / 3) % 2) return;   // parpadeo de invulnerabilidad
+    auto drawWeapon = [&](const game::WeaponDef* w, sf::Vector2f grip, float deg, bool flip) {
+        if (!w) return;
+        const sf::Texture& sheet = w->sheet == "items/items-weapons.png" ? a.weapons : a.get("gfx/" + w->sheet);
+        int cols = std::max(1, (int)sheet.getSize().x / std::max(1, w->w));
+        sf::Sprite ws(sheet, sf::IntRect((w->frame % cols) * w->w, (w->frame / cols) * w->h, w->w, w->h));
+        ws.setOrigin(w->anchorX * w->w, w->anchorY * w->h);
+        ws.setPosition(grip.x, grip.y + 1);
+        float d0 = flip ? 180.f - deg : deg;   // giro sin reflejar
+        ws.setRotation(flip ? -d0 : d0);
+        if (flip) ws.setScale(-1, 1);
+        rt.draw(ws);
+    };
     if (atk.running()) {
-        // quien ataca: fotograma del guion; el arma: su sprite de la hoja, girado en la empuñadura
+        // quien ataca: el sprite del guion en la carpeta de la clase; el arma: su sprite de la hoja, girado en la empuñadura
         const game::AttackScript* sc = atk.script();
-        drawFrame(rt, a.swing, sc->wielderW, sc->wielderH, atk.wielderFrame(), b.pos, facingLeft);
-        if (const game::WeaponDef* w = atk.weapon()) {
-            sf::Vector2f grip; float deg; bool flip;
-            atk.weaponPose(b.pos, grip, deg, flip);
-            int cols = std::max(1, (int)a.weapons.getSize().x / w->w);
-            sf::Sprite ws(a.weapons, sf::IntRect((w->frame % cols) * w->w, (w->frame / cols) * w->h, w->w, w->h));
-            ws.setOrigin(w->anchorX * w->w, w->anchorY * w->h);
-            ws.setPosition(grip.x, grip.y + 1);
-            float d0 = flip ? 180.f - deg : deg;   // giro sin reflejar
-            ws.setRotation(flip ? -d0 : d0);
-            if (flip) ws.setScale(-1, 1);
-            rt.draw(ws);
+        drawFrame(rt, classTex(cls, sc->wielderSprite), sc->wielderW, sc->wielderH, atk.wielderFrame(), b.pos, facingLeft);
+        sf::Vector2f grip; float deg; bool flip;
+        atk.weaponPose(b.pos, grip, deg, flip);
+        drawWeapon(atk.weapon(), grip, deg, flip);
+        if (!sc->overlay.empty())   // brazos por encima del arma (golpe pesado)
+            drawFrame(rt, classTex(cls, sc->overlay), sc->wielderW, sc->wielderH, atk.wielderFrame(), b.pos, facingLeft);
+        if (!sc->aimArm.empty()) {  // brazo que sujeta el arco, en el hombro ("aim-origin"), girado como el arma
+            const game::KeyFrame* k = atk.keyFrame();
+            const sf::Texture& t = classTex(cls, sc->aimArm);
+            sf::Sprite arm(t, sf::IntRect(0, 0, sc->aimArmW, sc->aimArmH));
+            arm.setOrigin(sc->aimArmAX * sc->aimArmW, sc->aimArmAY * sc->aimArmH);
+            arm.setPosition(roundf(b.pos.x + (facingLeft ? -k->aimX : k->aimX)), roundf(b.pos.y + k->aimY) + 1);
+            if (facingLeft) arm.setScale(-1, 1);
+            rt.draw(arm);
         }
         return;
     }
-    const sf::Texture* tex;
+    if (castT >= 0) {
+        // hechizo: «casting» (3 fotogramas) y al soltarlo «cast_released»; la varita en la mano (provisional)
+        if (castT < 18) drawFrame(rt, classTex(cls, "casting"), 24, 24, (int)(castT / 6), b.pos, facingLeft);
+        else drawFrame(rt, classTex(cls, "cast_released"), 24, 24, std::min(3, (int)((castT - 18) / 4)), b.pos, facingLeft);
+        float dir = facingLeft ? -1.f : 1.f;
+        drawWeapon(weapon, b.pos + sf::Vector2f(dir * 6, -9), castT < 18 ? -60.f : 0.f, facingLeft);
+        return;
+    }
+    const char* sp;
     int frame;
-    if (climbing) { tex = &a.climb; frame = (int)(b.pos.y / 4); }
-    else if (!b.onGround) { tex = b.vel.y < 0 ? &a.jump : &a.fall; frame = (int)(idleT / 6); }
-    else if (fabsf(b.vel.x) > 0.05f) { tex = &a.walk; frame = (int)(animT / 5); }
-    else { tex = &a.idle; frame = (int)(idleT / 8); }
-    drawFrame(rt, *tex, 24, 24, frame, b.pos, facingLeft);
+    if (climbing) { sp = "climb"; frame = (int)(b.pos.y / 4); }
+    else if (!b.onGround) { sp = b.vel.y < 0 ? "jump" : "fall"; frame = (int)(idleT / 6); }
+    else if (fabsf(b.vel.x) > 0.05f) { sp = "walk"; frame = (int)(animT / 5); }
+    else { sp = "stand"; frame = (int)(idleT / 8); }
+    drawFrame(rt, classTex(cls, sp), 24, 24, frame, b.pos, facingLeft);
 }
 
 // ---------------- piloto automático ----------------
@@ -1032,15 +1132,6 @@ void Game::resolveStrikes() {
     for (auto& e : enemies_) actors_.push_back(&e);
     for (auto& s : shots_) actors_.push_back(&s);
     actorsMax = std::max(actorsMax, (unsigned)actors_.size());
-    auto hittable = [&](const Actor& t) {
-        if (t.what == 0) return state_ == Playing && player_.hp > 0;
-        if (t.what != 1) return false;   // los proyectiles no se golpean (por ahora)
-        const Enemy& e = (const Enemy&)t;
-        if (e.deadT >= 0) return false;
-        if (e.kind == Lurker && (e.state == 0 || e.state == 4)) return false;   // escondido en el suelo
-        if (e.kind == Worm && e.state == 0) return false;                       // bajo tierra
-        return true;
-    };
     for (Actor* a : actors_) {
         if (!a->atk.hitting()) continue;
         if (a->what == 1 && ((Enemy*)a)->deadT >= 0) continue;
@@ -1062,6 +1153,16 @@ void Game::resolveStrikes() {
             }
         }
     }
+}
+
+bool Game::hittable(const Actor& t) const {
+    if (t.what == 0) return state_ == Playing && player_.hp > 0;
+    if (t.what != 1) return false;   // los proyectiles no se golpean (por ahora)
+    const Enemy& e = (const Enemy&)t;
+    if (e.deadT >= 0) return false;
+    if (e.kind == Lurker && (e.state == 0 || e.state == 4)) return false;   // escondido en el suelo
+    if (e.kind == Worm && e.state == 0) return false;                       // bajo tierra
+    return true;
 }
 
 // Un golpe de un bando a otro, venga de un guion de ataque, de un cuerpo o de un proyectil.
@@ -1102,30 +1203,61 @@ void Game::hurtEnemy(Enemy& e, int dmg, float kbDir, float knockback, bool byPla
     }
 }
 
+// L/R: recorre las armas de attacks.json que puede llevar el jugador (sin las de lanzar ni las de monstruos).
+void Game::cycleWeapon(int dir) {
+    const auto& ws = game::gameData().weapons();
+    if (ws.empty()) return;
+    int n = (int)ws.size(), i = 0;
+    for (int k = 0; k < n; k++) if (&ws[k] == player_.weapon) i = k;
+    for (int step = 0; step < n; step++) {
+        i = (i + dir + n) % n;
+        const std::string& nm = ws[i].name;
+        if (nm.compare(0, 11, "projectile-") == 0 || nm == "bow-shadow-knight" || nm == "bone-melee") continue;
+        if (!(ws[i].type & (game::W_WAND | game::W_ROD)) && !game::gameData().scriptFor(ws[i])) continue;
+        player_.setWeapon(&ws[i]); weaponSwaps++;
+        LOGI("arma: %s (tipo %d%s)", nm.c_str(), ws[i].type, ws[i].heavy ? ", pesada" : "");
+        return;
+    }
+}
+
 bool Game::bossAlive() const {
     for (auto& e : enemies_) if (e.kind >= FirstBoss && e.deadT < 0) return true;
     return false;
 }
 
 // Proyectiles: vuelan en línea recta (el ácido cae un poco), se deshacen contra la roca y golpean al jugador al tocarlo.
-void Game::fire(int kind, sf::Vector2f from, sf::Vector2f vel, int minDmg, int maxDmg) {
-    Shot s; s.kind = kind; s.b.pos = from; s.b.vel = vel; s.b.hw = kind ? 4.f : 3.f; s.b.hh = kind ? 8.f : 6.f;
-    s.minDmg = minDmg; s.maxDmg = maxDmg; s.team = TeamMonster;
-    shots_.push_back(s); shotsFired++;
+void Game::fire(int kind, sf::Vector2f from, sf::Vector2f vel, int minDmg, int maxDmg, Team team, float kb) {
+    Shot s; s.kind = kind; s.b.pos = from; s.b.vel = vel; s.b.hw = kind == ShotDragonFire ? 3.f : 4.f; s.b.hh = kind == ShotDragonFire ? 6.f : 8.f;
+    if (kind == ShotArrow) { s.b.hw = 4; s.b.hh = 4; }
+    s.minDmg = minDmg; s.maxDmg = std::max(minDmg, maxDmg); s.team = team; s.kb = kb;
+    shots_.push_back(s);
+    if (team == TeamPlayer) playerShots++; else shotsFired++;
 }
 
 void Game::stepShots(float f) {
     const sf::FloatRect pb = player_.b.box();
     for (auto& s : shots_) {
         s.life += f; s.anim += f;
-        if (s.kind == 1) s.b.vel.y = std::min(MAXFALL, s.b.vel.y + 0.04f * f);   // el ácido cae (provisional)
+        if (s.kind == ShotAcid) s.b.vel.y = std::min(MAXFALL, s.b.vel.y + 0.04f * f);   // el ácido cae (provisional)
+        if (s.kind == ShotArrow) s.b.vel.y = std::min(MAXFALL, s.b.vel.y + 0.03f * f);  // la flecha también, menos
         s.b.pos += s.b.vel * f;
         int tx = (int)floorf(s.b.pos.x / TILE), ty = (int)floorf((s.b.pos.y - s.b.hh / 2) / TILE);
-        if (level_.solid(tx, ty) || s.life > 300) { s.gone = true; if (s.kind == 1) wAcid_.play(); continue; }
-        if (pb.intersects(s.b.box())) {
-            strike(s, player_, s.minDmg + (int)(rnd(dmgRng_) % (unsigned)(s.maxDmg - s.minDmg + 1)), 0);
-            s.gone = true;
-            if (s.kind == 1) wAcid_.play();
+        if (level_.solid(tx, ty) || s.life > 300) { s.gone = true; if (s.kind == ShotAcid) wAcid_.play(); continue; }
+        int dmg = s.minDmg + (int)(rnd(dmgRng_) % (unsigned)(s.maxDmg - s.minDmg + 1));
+        if (s.team == TeamMonster) {
+            if (pb.intersects(s.b.box())) {
+                strike(s, player_, dmg, 0);
+                s.gone = true;
+                if (s.kind == ShotAcid) wAcid_.play();
+            }
+        } else {
+            // del jugador: contra los monstruos que se pueden golpear
+            for (auto& e : enemies_) {
+                if (!hittable(e) || !e.b.box().intersects(s.b.box())) continue;
+                strike(s, e, dmg, s.kb); playerShotHits++;
+                s.gone = true;
+                break;
+            }
         }
     }
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.gone; }), shots_.end());
@@ -1431,8 +1563,10 @@ void Game::drawEnemies() {
     // proyectiles: bola de fuego pequeña (8×8, 4 fotogramas) y ácido del gusano (16×16, 4)
     for (auto& s : shots_) {
         float deg = atan2f(s.b.vel.y, s.b.vel.x) * 57.29578f;
-        const sf::Texture& t = s.kind ? a.wSpit : a.fireball;
-        int fw = s.kind ? 16 : 8;
+        static const char* const kShotTex[] = {nullptr, nullptr, "gfx/projectiles/dart.png", "gfx/projectiles/magic-missile.png",
+            "gfx/projectiles/fireball.png", "gfx/projectiles/ice-bolt.png", "gfx/projectiles/magic-rod.png"};
+        const sf::Texture& t = s.kind == ShotDragonFire ? a.fireball : s.kind == ShotAcid ? a.wSpit : a.get(kShotTex[s.kind]);
+        int fw = s.kind == ShotDragonFire || s.kind == ShotRod ? 8 : 16;
         int cols = std::max(1u, t.getSize().x / fw);
         sf::Sprite sp(t, sf::IntRect(((int)(s.anim / 4) % cols) * fw, 0, fw, fw));
         sp.setOrigin(fw / 2.f, fw / 2.f); sp.setPosition(roundf(s.b.pos.x), roundf(s.b.pos.y - s.b.hh / 2)); sp.setRotation(deg);
@@ -1694,10 +1828,25 @@ void Game::frame(float dt) {
     if (state_ == Title) {
         titleT_ += dt;
         bindResources();
-        if (((x && !prevX_) || (autoplay && titleT_ > 2.f)) && roomsReady() && resReady_) { confirm_.play(); state_ = Playing; newFloor(); }
+        bool left = sf::Joystick::getAxisPosition(0, sf::Joystick::PovX) < 0, right = sf::Joystick::getAxisPosition(0, sf::Joystick::PovX) > 0;
+        if (left && !prevLeft_) playerClass = (playerClass + NumClasses - 1) % NumClasses;   // título: elegir la clase
+        if (right && !prevRight_) playerClass = (playerClass + 1) % NumClasses;
+        prevLeft_ = left; prevRight_ = right;
+        if (((x && !prevX_) || (autoplay && titleT_ > 2.f)) && roomsReady() && resReady_) {
+            confirm_.play(); state_ = Playing;
+            player_.setClass(playerClass);
+            if (!startWeapon.empty() && game::gameData().weapon(startWeapon)) player_.setWeapon(game::gameData().weapon(startWeapon));
+            LOGI("clase: %s, vida %d, arma %s", classDef(playerClass).name, player_.maxHp, player_.weapon ? player_.weapon->name.c_str() : "-");
+            newFloor();
+        }
     } else if (state_ == Dead) {
         deadT_ += dt;
-        if (deadT_ > 2.5f && ((x && !prevX_) || autoplay)) { state_ = Playing; floor_ = 0; seed_ = fixedSeed ? fixedSeed : restartSeed_; newFloor(); }
+        if (deadT_ > 2.5f && ((x && !prevX_) || autoplay)) {
+            state_ = Playing; floor_ = 0; seed_ = fixedSeed ? fixedSeed : restartSeed_;
+            const game::WeaponDef* keep = player_.weapon;   // la nueva partida, con la misma clase y el arma que llevaba
+            player_.setClass(playerClass); player_.setWeapon(keep);
+            newFloor();
+        }
     } else {
         floorT_ += dt;
         Pad pad;
@@ -1721,10 +1870,46 @@ void Game::frame(float dt) {
                 break;
             }
         }
-        if (autoplay && !manual && showHitboxes) pad.attack = !prevAttackTest_;   // cajas: golpe continuo, para verlo
-        if (autoplay && !manual && showHitboxes && floorT_ < 30) pad = Pad();       // cajas: quieto 30 s junto a los goblins
+        if (autoplay && !manual && showHitboxes) {   // cajas: golpe continuo, para verlo (arco: tensa 62 frames y suelta)
+            if (player_.ranged()) { botBowT_ += f; pad.attack = botBowT_ < 62; if (botBowT_ >= 75) botBowT_ = 0; }
+            else pad.attack = !prevAttackTest_;
+        }
+        if (autoplay && !manual && showHitboxes && floorT_ < 30) { bool at = pad.attack; pad = Pad(); pad.attack = at; }   // cajas: quieto 30 s junto a los goblins, atacando
+        // piloto con arco, ballesta o varita: dispara a lo que tenga delante a su altura (tensa ~1 s el arco)
+        if (autoplay && !manual && !showHitboxes && (player_.ranged() || player_.caster())) {
+            const Enemy* tgt = nullptr;
+            for (auto& e : enemies_) {
+                if (e.deadT >= 0 || !hittable(e)) continue;
+                float dx = e.b.pos.x - player_.b.pos.x, dy = e.b.pos.y - player_.b.pos.y;
+                if (!(fabsf(dx) < 150 && fabsf(dy) < 14 && fabsf(dx) > 6)) continue;
+                // a la vista: sin roca entre los dos a la altura del pecho
+                bool clear = true;
+                int ty = (int)floorf((player_.b.pos.y - 8) / TILE), x0 = (int)floorf(player_.b.pos.x / TILE), x1 = (int)floorf(e.b.pos.x / TILE);
+                for (int tx = std::min(x0, x1); tx <= std::max(x0, x1) && clear; tx++) clear = !level_.solid(tx, ty);
+                if (clear) { tgt = &e; break; }
+            }
+            if (!player_.b.onGround && botBowT_ <= 0) tgt = nullptr;   // solo de pie
+            if (tgt || botBowT_ > 0) {
+                if (tgt) { bool l = tgt->b.pos.x < player_.b.pos.x; if (l != player_.facingLeft && botBowT_ <= 0) { pad = Pad(); pad.left = l; pad.right = !l; } }
+                if (player_.ranged()) {
+                    if (botBowT_ <= 0 && tgt && player_.attackT < 0 && (tgt->b.pos.x < player_.b.pos.x) == player_.facingLeft) botBowT_ = 1;
+                    if (botBowT_ > 0) { pad.left = pad.right = false; pad.attack = (botBowT_ += f) < 62; if (botBowT_ >= 70) botBowT_ = 0; }
+                } else if (tgt && (tgt->b.pos.x < player_.b.pos.x) == player_.facingLeft) pad.attack = !prevAttackTest_;
+            }
+        }
+        // arma-*.cfg con «ciclo»: el arma siguiente cada 4 s (prueba de todas las armas sin mando)
+        if (startWeapon == "ciclo") { static float cycT = 0; cycT += dt; if (cycT >= 4) { cycT = 0; cycleWeapon(1); } }
+        // L y R: arma anterior y siguiente (prueba de todas las armas de attacks.json)
+        bool lb = sf::Joystick::isButtonPressed(0, 4), rb = sf::Joystick::isButtonPressed(0, 5);
+        if (lb && !prevL_) cycleWeapon(-1);
+        if (rb && !prevR_) cycleWeapon(1);
+        prevL_ = lb; prevR_ = rb;
         prevAttackTest_ = pad.attack;
         player_.step(level_, pad, f);
+        if (player_.shot.want) {
+            player_.shot.want = false;
+            fire(player_.shot.kind, player_.shot.pos, player_.shot.vel, player_.shot.minD, player_.shot.maxD, TeamPlayer, player_.shot.kb);
+        }
         if (player_.justJumped) jump_.play();
         if (player_.justLanded) land_.play();
         if (player_.justSwung) swing_.play();
@@ -1782,6 +1967,8 @@ void Game::frame(float dt) {
         window.draw(s);
         centered(roomsReady() ? (autoplay ? "Piloto automatico: empieza solo" : "Pulsa X para jugar (prototipo)") : "Cargando salas...",
                  200, sf::Color(230, 210, 160, (uint8_t)(160 + 95 * sinf(titleT_ * 4))));
+        char cl[64]; snprintf(cl, sizeof cl, "<  %s  >", classDef(playerClass).name);
+        centered(cl, 216, sf::Color(230, 210, 160));
     } else {
         float lw = level_.w() * TILE, lh = level_.h() * TILE;
         float cx = std::max(240.f, std::min(lw - 240.f, player_.b.pos.x));
@@ -1843,6 +2030,8 @@ void Game::frame(float dt) {
         snprintf(buf, sizeof buf, "%d/%d   Piso %u   Bajas %u   Enemigos %u%s", std::max(0, player_.hp), player_.maxHp, floor_, kills, enemiesAlive(), autoplay ? "   [piloto]" : "");
         text_.setString(buf); text_.setFillColor(sf::Color(230, 210, 160)); text_.setOrigin(0, 0); text_.setPosition(66, 4);
         window.draw(text_);
+        snprintf(buf, sizeof buf, "%s - %s", classDef(player_.cls).name, player_.weapon ? player_.weapon->name.c_str() : "-");
+        text_.setString(buf); text_.setPosition(6, 16); window.draw(text_);
         if (state_ == Dead) {
             sf::RectangleShape veil(sf::Vector2f(480, 272)); veil.setFillColor(sf::Color(0, 0, 0, 150)); window.draw(veil);
             centered("HAS MUERTO", 120, sf::Color(220, 60, 60));

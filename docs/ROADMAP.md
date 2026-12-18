@@ -58,8 +58,11 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
    ✅ 098–102: **jugador, monstruos y proyectiles en una sola lista de entidades** (base común `Actor`: cuerpo, vida,
    bando y golpe) con un solo bucle de golpes entre bandos; **jefes del acto 1** (rey goblin, dragón, gusano), con
    proyectiles, cada tercer piso junto a la salida, que queda cerrada hasta derrotarlos (todo provisional).
-   Siguiente: comparar los jefes con el PC (vida, tiempos, dónde salen); ver el mimo despierto y los colores del limo y
-   el murciélago; el orden de los 256 fotogramas del gusano.
+   ✅ 103–110: **todas las armas de `attacks.json`** (tipo por `TypeFlags` del PDB → guion: tajo, estocada, golpe pesado,
+   arco y ballesta tensando mientras se mantiene el botón, cuerpo a cuerpo; varitas y varas lanzan un hechizo) y **5
+   clases** con sus atributos y sprites (caballero, pícaro, mago, desposeído, maestro de bestias). Flechas y hechizos
+   son proyectiles del jugador en la misma lista. Clase en el título (izquierda/derecha); L/R cambian de arma.
+   Siguiente: comparar los jefes y las armas con el PC; ver el mimo despierto y los colores del limo y el murciélago.
 4. `Config` e `Input` sobre el lector de `.ini`.
 5. `Client` sin red, Steam ni ImGui → **título y `MainMenu` originales**.
 
@@ -70,7 +73,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - Hito: primer piso recorrible con el aspecto y el ritmo del original.
 
 ## Fase 4 — Combate ⬜ (motor propio)
-- Armas, proyectiles y hechizos desde `attacks.json`. ✅ Jugador, monstruos y proyectiles en una sola lista (098).
+- ✅ Armas, proyectiles y hechizos desde `attacks.json` (103–110; hechizos provisionales). ✅ Jugador, monstruos y
+  proyectiles en una sola lista (098). Falta: efectos de cada varita (hielo, rayo, veneno, curar, cavar, teletransporte).
 - Monstruos del acto 1 con sus valores medidos y sus variantes de color (`palettes.json`).
 - Hito: **primer piso jugable y fiel**, medido en la .48 y comparado con el PC.
 
@@ -95,9 +99,10 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
   del acto 1 completo.
   `subida-*.cfg`: ms de subida a la GPU por frame. `cajas-*.cfg`: formas de golpe y cajas visibles (golpe continuo).
   `jefe-*.cfg`: el jefe 1 (rey goblin), 2 (dragón) o 3 (gusano) en el piso 1, y el piloto va a por él.
-  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  `clase-*.cfg`: clase 0–4. `arma-*.cfg`: arma inicial por nombre, o `ciclo` (la siguiente cada 4 s).
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
 1. Comparar en el PC lo provisional de [MOTOR](MOTOR.md): duración del golpe y empuje, goblin, monstruos nuevos y jefes.
-2. Fase 4: más armas y clases (pícaro, mago…) desde `attacks.json`, con proyectiles del jugador.
-3. Fase 5: objetos, inventario y tienda.
+2. Fase 5: objetos, inventario y tienda (recoger armas del suelo en vez de cambiarlas con L/R).
+3. Efectos de las varitas y maná; el daño cuerpo a cuerpo de la clase (STR·0,5 + DEX·0,25 + 1) sobre el del arma.
