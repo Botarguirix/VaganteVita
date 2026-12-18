@@ -328,9 +328,12 @@ void Body::move(const Level& lv, float f, bool drop) {
 }
 
 // ---------------- jugador ----------------
-// Del original: gravedad 0,16 (Level::gravity), salto 3,5 (Player::jumpSpeed) y velocidad máxima 1,5 (caballero: SPD 1 →
-// moveSpeed = 1·0,1 + 1,4, Player::updateStats). Aceleración, rozamiento y caída máxima: provisionales.
-static const float GRAV = 0.16f, JUMP = 3.5f, MAXFALL = 4.0f, ACCEL = 0.3f, MAXRUN = 1.5f, FRICTION = 0.5f;
+// Del original: gravedad 0,16 (Level::gravity), salto 3,5 (Player::jumpSpeed), velocidad máxima 1,5 (caballero: SPD 1 →
+// moveSpeed = 1·0,1 + 1,4, Player::updateStats). Player::moveHorizontal acelera 0,6 en el suelo, 0,2 al girar en el suelo y
+// 0,25 en el aire; Player::step frena cada frame ×0,8 en el suelo y ×0,9 en el aire. Escaleras a 0,8 (moveUp/moveDown).
+// Caída máxima: provisional.
+static const float GRAV = 0.16f, JUMP = 3.5f, MAXFALL = 4.0f, MAXRUN = 1.5f, LADDER = 0.8f;
+static const float ACCEL_GROUND = 0.6f, ACCEL_TURN = 0.2f, ACCEL_AIR = 0.25f, DRAG_GROUND = 0.8f, DRAG_AIR = 0.9f;
 
 void Player::reset(sf::Vector2f p) {
     climbing = false;
@@ -341,9 +344,15 @@ void Player::reset(sf::Vector2f p) {
 void Player::step(const Level& lv, const Pad& pad, float f) {
     justJumped = justLanded = justSwung = false;
     bool busy = attackT >= 0;
-    if (pad.left && !pad.right) { b.vel.x -= ACCEL * f; if (!busy) facingLeft = true; }
-    else if (pad.right && !pad.left) { b.vel.x += ACCEL * f; if (!busy) facingLeft = false; }
-    else { float d = FRICTION * f; b.vel.x = fabsf(b.vel.x) <= d ? 0 : b.vel.x - copysignf(d, b.vel.x); }
+    b.vel.x *= powf(b.onGround ? DRAG_GROUND : DRAG_AIR, f);
+    int dir = pad.left && !pad.right ? -1 : pad.right && !pad.left ? 1 : 0;
+    if (dir) {
+        bool turning = (dir < 0) != facingLeft;
+        float acc = !b.onGround ? ACCEL_AIR : turning ? ACCEL_TURN : ACCEL_GROUND;
+        b.vel.x += dir * acc * f;
+        if (!busy) facingLeft = dir < 0;
+    }
+    if (fabsf(b.vel.x) < 0.01f) b.vel.x = 0;
     float maxRun = busy && b.onGround ? MAXRUN * 0.5f : MAXRUN;
     b.vel.x = std::max(-maxRun, std::min(maxRun, b.vel.x));
     if (hurtT > 0) hurtT -= f;
@@ -365,7 +374,7 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
     }
     if (climbing) {
         b.vel.x = 0;
-        b.vel.y = pad.up ? -1.0f : pad.down ? 1.2f : 0.f;
+        b.vel.y = pad.up ? -LADDER : pad.down ? LADDER : 0.f;
         bool still = lv.ladder(lx, (int)floorf((b.pos.y - 1) / TILE)) || lv.ladder(lx, (int)floorf((b.pos.y - 8) / TILE));
         if (justJumped || !still) { climbing = false; if (!still && pad.up) b.vel.y = -1.5f; }
     } else b.vel.y = std::min(MAXFALL, b.vel.y + GRAV * f);
@@ -546,7 +555,15 @@ Pad Autopilot::drive(const Level& lv, const Player& p, const std::vector<Enemy>&
     }
     if (vertical || p.climbing) {
         if (fabsf(dx) > 2.f && !p.climbing) { pad.left = dx < 0; pad.right = dx > 0; return pad; }
-        if (n.y < cur.y) pad.up = true; else if (n.y > cur.y) pad.down = true;
+        if (n.y < cur.y) {
+            pad.up = true;
+            // escalera que empieza por encima del alcance (builds 039–040: "escalera 0/1, en suelo 1"): saltar y agarrarse
+            bool reach = lv.ladder(cur.x, cur.y) || lv.ladder(cur.x, (int)floorf((p.b.pos.y - 8) / TILE));
+            if (!p.climbing && !reach) {
+                if (p.b.onGround && jumpCool <= 0) { pad.jump = true; jumpCool = 20; }
+                else if (!p.b.onGround && p.b.vel.y < 0) pad.jump = true;   // mantener: salto completo
+            }
+        } else if (n.y > cur.y) pad.down = true;
         else if (p.climbing) { pad.left = dx < 0; pad.right = dx > 0; pad.jump = jumpCool <= 0; if (pad.jump) jumpCool = 10; }
         goto stuckCheck;
     }

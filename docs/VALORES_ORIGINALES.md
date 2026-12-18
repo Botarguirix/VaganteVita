@@ -16,8 +16,10 @@ Salidas completas en `work/pdb/` (no se suben). Leyenda: ✅ leído en código l
 | Salto (`Player::jumpSpeed`) | 3,5 | 3,5 | ✅ |
 | Vida máxima | VIT × 10 + 50 (mínimo 1) → **caballero 100** | 6 | ✅ |
 | `moveSpeed` | SPD × 0,1 + 1,4 → **caballero 1,5** | provisional | ✅ |
-| Aceleración horizontal (`moveHorizontal`) | 0,1 por frame hasta `moveSpeed` (0,15 en otro caso, 0,3 en otro) | provisional | ⚠️ ramas |
-| Escaleras (`moveUp`/`moveDown`) | subir −0,8 (−1,4 en otro caso), bajar 0,8 | provisional | ⚠️ ramas |
+| Aceleración horizontal (`moveHorizontal`) | suelo 0,6; girando en el suelo 0,2; aire 0,25; agua 0,1; tope ±`moveSpeed` | igual | ✅ |
+| Rozamiento (`Player::step`) | cada frame ×0,8 en el suelo, ×0,9 en el aire (×0,85 en el agua) | igual | ✅ |
+| Escaleras (`moveUp`/`moveDown`) | subir 0,8, bajar 0,8 (el −1,4 es de otra rama, que coloca a otra entidad) | igual | ✅ |
+| Salto (`Player::jump`) | 3,5 hacia arriba; ×1,2 saliendo de una voltereta; ×0,7 con un indicador local sin identificar | 3,5 | ✅ base |
 | Daño cuerpo a cuerpo | max(0, STR·0,5 + DEX·0,25) + 1 + objetos → **caballero 3** | 1 | ✅ |
 | Esqueleto (modo especial) | vida 100, `moveSpeed` 1,5 | — | ✅ |
 
@@ -45,4 +47,5 @@ El trasfondo elegido (campo de 1 byte en `Player+0x824`) suma o resta después (
 
 ## Pendiente
 - Qué variante de limo usa cada valor (9 de vida y velocidad 0,2 frente a 1,8).
-- Leer a mano `moveHorizontal`, `jump` y `moveUp` (con ramas) antes de usar sus cifras.
+- Qué activa el ×0,7 del salto y cómo corta el original el salto al soltar el botón (el prototipo lo limita a −1).
+- Caída máxima del jugador.

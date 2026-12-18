@@ -102,3 +102,9 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - Rata: 5 de vida, caja 10×5, velocidad 1,1, **0 de daño** (es fauna del entorno: no hace daño por contacto). Limo: 9 de vida, caja 10×7, daño 3–5. Murciélago: 5 de vida, caja 9×10, velocidad hasta 0,8, daño 1–6. Pinchos: 20 (provisional).
 - VISTO en 9 minutos de piloto automático: 14 pisos, 33 bajas, 21 golpes recibidos, vida de 100 a 21 sin morir. 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos. Captura: partida_039/f2.png.
 - Pendiente: 1 corte de audio al arrancar (en la 038 había 0; no se ha mirado). Al final el piloto se queda sin camino y vuelve a planificar en cada frame (más de 1200 veces), como ya se había visto.
+
+## Builds 040–041: movimiento horizontal y escaleras del original (17-12-2026, .48)
+- Leído a mano en el ensamblador: `Player::moveHorizontal` acelera 0,6 por frame en el suelo, 0,2 al girar en el suelo, 0,25 en el aire y 0,1 en el agua, con tope en ±`moveSpeed`. `Player::step` frena cada frame ×0,8 en el suelo y ×0,9 en el aire (×0,85 en el agua). Escaleras: se sube y se baja a 0,8. Salto: 3,5 hacia arriba (×1,2 saliendo de una voltereta).
+- 040, VISTO: 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos. El piloto se atascaba siempre en el mismo caso (escalera que empieza dos casillas por encima del suelo: pulsaba arriba sin saltar). Ya pasaba en la 039; no lo causa la física nueva.
+- 041, VISTO: el piloto salta para agarrarse a esas escaleras; 0 atascos de ese tipo en 3 minutos (7 pisos). 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos, 0 cortes de audio (el corte de la 039 no se repitió). Captura: partida_041/f3.png.
+- Pendiente: siguen los atascos del piloto en saltos diagonales largos, y con el piloto sin camino vuelve a planificar en cada frame (más de 2000 veces en 3 minutos).
