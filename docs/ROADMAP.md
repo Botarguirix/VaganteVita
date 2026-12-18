@@ -78,8 +78,12 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - Monstruos del acto 1 con sus valores medidos y sus variantes de color (`palettes.json`).
 - Hito: **primer piso jugable y fiel**, medido en la .48 y comparado con el PC.
 
-## Fase 5 — Contenido ⬜
-- Objetos, inventario, `PlayerMenu`, tienda, santuarios, afinidades.
+## Fase 5 — Contenido 🟡
+- 🟡 (111–129) **Objetos, mochila y tienda**, provisionales: cofres en los sitios de `rooms.json`, oro de monstruos y
+  cofres, pociones (curar, vitalidad, fuerza) y armas; mochila de 8 casillas (triángulo); tienda con tendero y tres
+  pedestales con precio en la entrada del piso de antes del jefe. Falta: armaduras, anillos, amuletos y pergaminos
+  (`Inventory::EquipmentSlots`), identificar pociones, el tendero enfadado al robarle o golpearle, `PlayerMenu`.
+- Santuarios, afinidades.
 - Jefes del resto de actos (🟡 los del acto 1, provisionales, 098–102), resto de actos, guardado.
 
 ## Fase 6 — Rendimiento e hilos ⬜
@@ -100,9 +104,11 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
   `subida-*.cfg`: ms de subida a la GPU por frame. `cajas-*.cfg`: formas de golpe y cajas visibles (golpe continuo).
   `jefe-*.cfg`: el jefe 1 (rey goblin), 2 (dragón) o 3 (gusano) en el piso 1, y el piloto va a por él.
   `clase-*.cfg`: clase 0–4. `arma-*.cfg`: arma inicial por nombre, o `ciclo` (la siguiente cada 4 s).
-  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  `tienda-*.cfg`: tienda y cofre junto al jugador en el piso 1 y 150 de oro; con el piloto, compra, abre la mochila,
+  equipa y bebe.
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x TIENDA=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
 1. Comparar en el PC lo provisional de [MOTOR](MOTOR.md): duración del golpe y empuje, goblin, monstruos nuevos y jefes.
-2. Fase 5: objetos, inventario y tienda (recoger armas del suelo en vez de cambiarlas con L/R).
+2. Fase 5: equipo (casco, pecho, guantes, botas, anillos, amuleto) y pergaminos; el tendero que se enfada.
 3. Efectos de las varitas y maná; el daño cuerpo a cuerpo de la clase (STR·0,5 + DEX·0,25 + 1) sobre el del arma.

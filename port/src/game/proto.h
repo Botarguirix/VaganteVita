@@ -46,7 +46,13 @@ public:
     int gridW() const { return gw_; }
     int gridH() const { return gh_; }
     unsigned repairs = 0;
+    // Entidades de rooms.json de las salas elegidas: cofres ("Chest", con "chestType") y teselas de tienda (tipo 8)
+    struct Spot { sf::Vector2f pos; int type; };
+    const std::vector<Spot>& chestSpots() const { return chests_; }
+    const std::vector<sf::Vector2f>& shopSpots() const { return shops_; }
 private:
+    std::vector<Spot> chests_;
+    std::vector<sf::Vector2f> shops_;
     int w_ = 0, h_ = 0, gw_ = 0, gh_ = 0;
     std::vector<Tile> t_;
     sf::Vector2f spawn_, exit_;
@@ -102,6 +108,8 @@ public:
     int meleeDamage = 3;                       // caballero: STR 3·0,5 + DEX 2·0,25 + 1
     bool justJumped = false, justLanded = false, justSwung = false;
     int cls = 0;
+    int str = 0, dex = 0, vit = 0, spd = 0, sta = 0, intel = 0, luk = 0;   // atributos (las pociones los suben)
+    void updateStats();                        // vida máxima y daño de la clase a partir de los atributos
     const game::WeaponDef* weapon = nullptr;
     float castT = -1;                          // varitas y varas: lanzando un hechizo (frames)
     bool released = false;                     // arco: ya se soltó la flecha de este tensado
@@ -167,6 +175,20 @@ private:
     sf::Vector2f lastPos_, goal_;
 };
 
+// Objetos (Item::ItemType del PDB). De momento: oro, pociones (curar, vitalidad, fuerza) y las armas de attacks.json.
+enum ItemKind { ItemGold = 0, ItemPotionHeal = 6, ItemPotionStrUp = 13, ItemPotionVitUp = 17, ItemWeapon = 43 };
+struct Item {
+    int kind = ItemGold, count = 1;            // oro: count = monedas
+    const game::WeaponDef* weapon = nullptr;   // ItemWeapon
+    Body b;
+    float t = 0;
+    int price = 0;                             // > 0: en un pedestal de la tienda
+    bool gone = false;
+};
+const char* itemName(const Item& it);
+struct Chest { sf::Vector2f pos; int type = 0; bool open = false; float t = 0; };
+const int InvSlots = 8;                        // casillas de la mochila (provisional)
+
 class Game {
 public:
     bool init(bool autoplay);
@@ -196,7 +218,13 @@ public:
     int testBoss = 0;
     int playerClass = 0;                  // clase-*.cfg o el título (izquierda/derecha)
     std::string startWeapon;              // arma-*.cfg: arma inicial en vez de la de la clase
-    unsigned playerShots = 0, playerShotHits = 0, weaponSwaps = 0;                     // jefe-*.cfg: 1 rey goblin, 2 dragón, 3 gusano en el piso 1, junto al jugador
+    unsigned playerShots = 0, playerShotHits = 0, weaponSwaps = 0;
+    // objetos, inventario y tienda
+    int testShop = 0;                     // tienda-*.cfg: tienda junto al jugador en el piso 1 (y 150 de oro)
+    int gold = 0;
+    unsigned goldPicked = 0, itemsPicked = 0, chestsOpened = 0, chestsPlaced = 0, potionsDrunk = 0, itemsBought = 0,
+             itemsEquipped = 0, itemsDropped = 0, shopsPlaced = 0, buyNoGold = 0, goldDropped = 0;
+    unsigned invCount() const { return (unsigned)inv_.size(); }                     // jefe-*.cfg: 1 rey goblin, 2 dragón, 3 gusano en el piso 1, junto al jugador
     unsigned bossesMet = 0, bossesKilled = 0, bossActions = 0, bossHits = 0, shotsFired = 0, shotHits = 0, summons = 0;
     int bossHpLeft = -1;
     float bossFightS = 0;
@@ -225,6 +253,35 @@ private:
     bool hittable(const Actor& t) const;
     void cycleWeapon(int dir);
     float botBowT_ = 0;
+    // objetos (items.cpp)
+    std::vector<Item> items_, inv_;
+    std::vector<Chest> chests_;
+    bool shopOn_ = false, keeperLeft_ = false, invOpen_ = false, prevTri_ = false, prevDown_ = false, prevCircle_ = false;
+    bool prevInvX_ = false, prevInvL_ = false, prevInvR_ = false, prevInvUD_ = false;
+    int shopStage_ = 0, testChest_ = -1;
+    sf::Vector2f keeper_;
+    std::vector<sf::Vector2f> pedestals_;
+    int invSel_ = 0;
+    float msgT_ = 0, shopTestT_ = 0, lootT_ = 0;
+    std::string msg_;
+    uint32_t lootRng_ = 0x2545F491;
+    void spawnLoot();
+    void placeShop(sf::Vector2f at);
+    void dropGold(sf::Vector2f at, int coins);
+    void dropItem(Item it, sf::Vector2f at, float vx = 0);
+    void randomItem(Item& it, int tier);
+    void openChest(Chest& c);
+    bool give(const Item& it);            // a la mochila; false si está llena
+    void useSlot(int i);                  // beber o equipar
+    void dropSlot(int i);
+    void stepItems(float f, const Pad& pad, bool autoPick);
+    bool stepInventory();                 // true mientras la mochila está abierta (el jugador no se mueve)
+    void drawItems();
+    void drawItemIcon(const Item& it, sf::Vector2f center, bool big);
+    void drawInventory();
+    void say(const std::string& s) { msg_ = s; msgT_ = 2.5f; }
+    sf::SoundBuffer sGold_, sChest_, sDrink_, sEquip_, sKeeper_;
+    sf::Sound goldS_, chestS_, drinkS_, equipS_, keeperS_;
     void drawBoss(const Enemy& e, sf::Color c);
     bool bossAlive() const;
     std::vector<Actor*> actors_;          // jugador, monstruos y proyectiles: se rehace cada frame

@@ -4,6 +4,24 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Objetos, mochila y tienda (builds 111–129)
+- **Cofres:** salen de los sitios «Chest» de las salas de `rooms.json` (hasta 4 por piso, provisional); se abren con
+  abajo y dan oro y, a veces, una poción o un arma.
+- **Oro:** lo sueltan la mitad de los monstruos, los cofres y los jefes; se recoge tocándolo y se ve en el marcador.
+- **Objetos:** pociones de curar, vitalidad y fuerza (tipos de `Item::ItemType`) y las armas de `attacks.json`. Se
+  recogen con abajo.
+- **Mochila:** 8 casillas. Triángulo la abre; X bebe o equipa (el arma que llevabas vuelve a la mochila); círculo tira.
+- **Tienda:** tendero, cartel y tres pedestales con precio, en la tesela de tienda de la sala de entrada (todas las de
+  entrada del acto 1 la llevan), en el piso de antes del jefe. Se compra con abajo si hay oro.
+- **Piloto:** se desvía a por el oro y los cofres cercanos a su altura, y bebe la poción de curar con poca vida.
+- **Arreglo:** la cruceta tenía arriba y abajo invertidos (PovY es +100 arriba en `Window.cpp`): afectaba a escaleras y a
+  Select + abajo. Solo funcionaba bien la palanca.
+- **Medido en la .48** (60 fps, frame máximo 17–20 ms):
+  - 114–116 `TIENDA=1`: cofre abierto (oro y arma), tres compras, mochila, arma equipada y poción bebida;
+  - 123: el piloto se desvía 40 px a por una moneda;
+  - 124 partida normal: 20 de oro soltado y 16 recogido, tiendas en los pisos 2 y 5;
+  - 129 a mano (toques inyectados): tres compras con abajo y una poción bebida desde la mochila.
+
 ## 18-12-2026 — Todas las armas y cinco clases (builds 103–110)
 - **Armas:** las 48 de `attacks.json` se pueden llevar (menos las de lanzar y las de monstruos). El tipo sale de
   `type-flags` (enum `TypeFlags` del PDB) y de él, el guion (emparejamiento propio): tajo, estocada, golpe pesado con

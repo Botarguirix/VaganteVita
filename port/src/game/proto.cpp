@@ -63,7 +63,10 @@ static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
         for (int c = 0; c < NumClasses; c++)
             for (auto sp : kClassSprites) names.push_back(std::string("gfx/classes/") + classDef(c).folder + "/1/" + sp + ".png");
         for (auto n : {"gfx/projectiles/dart.png", "gfx/projectiles/magic-missile.png", "gfx/projectiles/fireball.png",
-                       "gfx/projectiles/ice-bolt.png", "gfx/projectiles/magic-rod.png", "gfx/items/unarmed.png"})
+                       "gfx/projectiles/ice-bolt.png", "gfx/projectiles/magic-rod.png", "gfx/items/unarmed.png",
+                       // objetos, cofres, mochila y tienda (items.cpp)
+                       "gfx/items/potions.png", "gfx/gui/gold_coin.png", "gfx/chest.png", "gfx/monster/shopkeeper/idle.png",
+                       "gfx/doodads/shop_pedestals.png", "gfx/doodads/shop_sign.png", "gfx/gui/menu_inventory.png"})
             names.push_back(n);
     }
     for (auto& n : names) v.push_back({&a.named[n], n.c_str()});
@@ -86,7 +89,7 @@ bool Assets::bind(bool loadMissing) {
 }
 
 // Tabla de salas de un acto: clave de salidas (1 izq, 2 arriba, 4 der, 8 abajo) → variantes de 10x8 teselas × 6 valores.
-struct RoomVariant { std::vector<Tile> t; };
+struct RoomVariant { std::vector<Tile> t; std::vector<Level::Spot> chests; };   // cofres en píxeles de la sala
 static std::map<int, std::vector<RoomVariant>> g_rooms[12];
 static bool g_roomsLoaded = false;
 static int g_actW[12], g_actH[12];   // salas por acto (act_specifications)
@@ -124,6 +127,11 @@ static bool loadRooms() {
                         for (int l = 0; l < 5; l++) t.layer[l] = (int16_t)row[x * 6 + 1 + l].i();
                     }
                 }
+                if (const JVal* ents = var.get("entities"))
+                    for (auto& e : ents->a) {
+                        const JVal *ty = e.get("type"), *ex = e.get("x"), *ey = e.get("y"), *ct = e.get("chestType");
+                        if (ty && ty->s == "Chest" && ex && ey) rv.chests.push_back({sf::Vector2f((float)ex->n, (float)ey->n), ct ? ct->i() : 0});
+                    }
                 g_rooms[a][key].push_back(std::move(rv)); n++;
             }
         }
@@ -205,6 +213,7 @@ bool Level::build(int act, int gw, int gh, uint32_t seed) {
     link(s, sN); link(g, gN);
     auto keyOf = [&](int r) { return r == s ? 256 | mask[r] : r == g ? 512 | mask[r] : mask[r]; };
     std::vector<int> pick(N, 0);
+    std::vector<const RoomVariant*> chosen(N, nullptr);
     auto variants = [&](int r) -> const std::vector<RoomVariant>* {
         auto it = table.find(keyOf(r));
         if (it == table.end() || it->second.empty()) it = table.find(mask[r]);
@@ -214,8 +223,10 @@ bool Level::build(int act, int gw, int gh, uint32_t seed) {
     auto stamp = [&](int r) {
         const auto* vs = variants(r);
         Tile* dst = &t_[(r / gw) * ROOM_H * w_ + (r % gw) * ROOM_W];
+        chosen[r] = nullptr;
         if (!vs) { for (int y = 0; y < ROOM_H; y++) for (int x = 0; x < ROOM_W; x++) { dst[y * w_ + x] = Tile(); dst[y * w_ + x].type = Solid; } return; }
         const RoomVariant& v = (*vs)[pick[r] % vs->size()];
+        chosen[r] = &v;
         for (int y = 0; y < ROOM_H; y++)
             for (int x = 0; x < ROOM_W; x++) dst[y * w_ + x] = v.t[y * ROOM_W + x];
     };
@@ -241,7 +252,17 @@ bool Level::build(int act, int gw, int gh, uint32_t seed) {
         exit_ = findFloor(g, true);
         sf::Vector2i sc = cellOf(spawn_), gc = cellOf(exit_);
         reach(sc, prev, nullptr, gc.y * w_ + gc.x);
-        if (prev[gc.y * w_ + gc.x] != -2) return true;
+        if (prev[gc.y * w_ + gc.x] != -2) {
+            chests_.clear(); shops_.clear();
+            for (int r = 0; r < N; r++)
+                if (chosen[r] && r != s && r != g)   // provisional: sin cofres en la entrada ni en la salida
+                    for (auto& c : chosen[r]->chests)
+                        chests_.push_back({c.pos + sf::Vector2f((r % gw) * ROOM_W * TILE, (r / gw) * ROOM_H * TILE), c.type});
+            for (int y = 1; y < h_; y++)
+                for (int x = 0; x < w_; x++)
+                    if (t_[y * w_ + x].type == Shop && standable(x, y)) shops_.push_back(sf::Vector2f(x * TILE + TILE / 2.f, (y + 1) * TILE - 0.01f));
+            return true;
+        }
         // salas alcanzadas en parte y vecinas no alcanzadas por una conexión del árbol: cambiar ambas
         std::vector<char> got(N, 0);
         for (int c = 0; c < w_ * h_; c++) if (prev[c] != -2) got[(c / w_ / ROOM_H) * gw + (c % w_) / ROOM_W] = 1;
@@ -446,12 +467,11 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
         castT += f;
         if (before < 18 && castT >= 18) {   // suelta el hechizo
             float dir = facingLeft ? -1.f : 1.f;
-            const ClassDef& d = classDef(cls);
             shot.want = true;
             shot.kind = (weapon->type & game::W_ROD) ? ShotRod : (weapon->wandFlags & 2) ? ShotFire : (weapon->wandFlags & 4) ? ShotIce : ShotMagic;
             shot.pos = b.pos + sf::Vector2f(dir * 10, -10);
             shot.vel = sf::Vector2f(dir * 3.f, 0);
-            shot.minD = 2 + d.intel / 3; shot.maxD = 4 + d.intel / 3; shot.kb = 0.5f;   // provisional: daño del hechizo por INT
+            shot.minD = 2 + intel / 3; shot.maxD = 4 + intel / 3; shot.kb = 0.5f;   // provisional: daño del hechizo por INT
         }
         if (castT >= 32) castT = -1;
     }
@@ -492,9 +512,14 @@ const ClassDef& classDef(int c) { return kClasses[(c % NumClasses + NumClasses) 
 void Player::setClass(int c) {
     cls = (c % NumClasses + NumClasses) % NumClasses;
     const ClassDef& d = kClasses[cls];
-    maxHp = hp = d.vit * 10 + 50;                                   // Player::updateStats
-    meleeDamage = (int)(d.str * 0.5f + d.dex * 0.25f + 1);         // pendiente: cómo se suma al daño del arma
+    str = d.str; dex = d.dex; vit = d.vit; spd = d.spd; sta = d.sta; intel = d.intel; luk = d.luk;
+    updateStats(); hp = maxHp;
     setWeapon(game::gameData().weapon(d.weapon));
+}
+void Player::updateStats() {
+    maxHp = vit * 10 + 50;                                         // Player::updateStats
+    meleeDamage = (int)(str * 0.5f + dex * 0.25f + 1);             // pendiente: cómo se suma al daño del arma
+    hp = std::min(hp, maxHp);
 }
 void Player::setWeapon(const game::WeaponDef* w) { weapon = w; atk.stop(); attackT = -1; castT = -1; }
 
@@ -1194,6 +1219,13 @@ void Game::hurtEnemy(Enemy& e, int dmg, float kbDir, float knockback, bool byPla
     e.awake = true;
     if (e.hp <= 0) {
         e.deadT = 0; kills++;
+        // botín (provisional): la mitad de los monstruos sueltan 1–4 de oro; el mimo, además, un objeto; los jefes,
+        // 30 de oro y un arma
+        if (e.kind >= FirstBoss) {
+            dropGold(e.b.pos, 30);
+            Item it; randomItem(it, 1); dropItem(it, e.b.pos - sf::Vector2f(0, 8), 0.6f);
+        } else if (!e.summoned && rnd(lootRng_) % 2) dropGold(e.b.pos, 1 + rnd(lootRng_) % 4);
+        if (e.kind == Mimic) { Item it; randomItem(it, 0); dropItem(it, e.b.pos - sf::Vector2f(0, 8), -0.6f); }
         if (e.kind == Slime) die_.play(); else if (e.kind == Bat) batHurt_.play();
         if (e.kind >= FirstBoss) {
             bossesKilled++; bossHpLeft = 0;
@@ -1691,7 +1723,9 @@ bool Game::init(bool ap) {
                                         "sfx/enemy/act1/dragon_dive_start.wav", "sfx/enemy/act1/dragon_dive_end.wav",
                                         "sfx/enemy/act1/dragon_wing_flap.wav", "sfx/enemy/act1/dragon_snore_inhale.wav",
                                         "sfx/enemy/act1/worm_scream.wav", "sfx/enemy/act1/worm_acid_spit.wav",
-                                        "sfx/enemy/act1/worm_acid_hit.wav", "sfx/enemy/act1/worm_death.wav"});
+                                        "sfx/enemy/act1/worm_acid_hit.wav", "sfx/enemy/act1/worm_death.wav",
+                                        "sfx/player/gold_get1.wav", "sfx/player/open_chest1.wav", "sfx/player/drink_potion1.wav",
+                                        "sfx/menu/equip_weapon1.wav", "sfx/enemy/misc/shopkeeper_alert.wav"});
     startRoomsLoad();
     g_floorMaker.start();
     g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
@@ -1725,7 +1759,10 @@ bool Game::bindResources() {
         {&Game::sWScream_, &Game::wScream_, "sfx/enemy/act1/worm_scream.wav"},
         {&Game::sWSpit_, &Game::wSpit_, "sfx/enemy/act1/worm_acid_spit.wav"},
         {&Game::sWAcid_, &Game::wAcid_, "sfx/enemy/act1/worm_acid_hit.wav"},
-        {&Game::sWDeath_, &Game::wDeath_, "sfx/enemy/act1/worm_death.wav"}};
+        {&Game::sWDeath_, &Game::wDeath_, "sfx/enemy/act1/worm_death.wav"},
+        {&Game::sGold_, &Game::goldS_, "sfx/player/gold_get1.wav"}, {&Game::sChest_, &Game::chestS_, "sfx/player/open_chest1.wav"},
+        {&Game::sDrink_, &Game::drinkS_, "sfx/player/drink_potion1.wav"}, {&Game::sEquip_, &Game::equipS_, "sfx/menu/equip_weapon1.wav"},
+        {&Game::sKeeper_, &Game::keeperS_, "sfx/enemy/misc/shopkeeper_alert.wav"}};
     bool late = res::idle();
     bool all = assets().bind(late);
     for (auto& k : kSnd) {
@@ -1778,8 +1815,9 @@ void Game::newFloor() {
     shots_.clear(); pendingSpawn_.clear();
     if (testBoss && floor_ == 1) spawnBoss((EnemyKind)(FirstBoss + testBoss - 1), level_.spawn() + sf::Vector2f(90, 0));
     else if (floor_ % 3 == 0) spawnBoss((EnemyKind)(FirstBoss + (floor_ / 3 - 1) % 3), level_.exit());
+    spawnLoot();
     prepareVariants();
-    floorT_ = 0;
+    floorT_ = 0; lootT_ = 0; shopTestT_ = 0; shopStage_ = 0; invOpen_ = false;
     uint64_t t1 = logNowUs();
     bot.plan(level_, level_.spawn(), level_.exit());
     if (showMinimap) buildMinimap();
@@ -1845,6 +1883,7 @@ void Game::frame(float dt) {
             state_ = Playing; floor_ = 0; seed_ = fixedSeed ? fixedSeed : restartSeed_;
             const game::WeaponDef* keep = player_.weapon;   // la nueva partida, con la misma clase y el arma que llevaba
             player_.setClass(playerClass); player_.setWeapon(keep);
+            gold = 0; inv_.clear();
             newFloor();
         }
     } else {
@@ -1853,7 +1892,8 @@ void Game::frame(float dt) {
         float ax = sf::Joystick::getAxisPosition(0, sf::Joystick::X), ay = sf::Joystick::getAxisPosition(0, sf::Joystick::Y);
         float px = sf::Joystick::getAxisPosition(0, sf::Joystick::PovX), py = sf::Joystick::getAxisPosition(0, sf::Joystick::PovY);
         pad.left = ax < -40 || px < 0; pad.right = ax > 40 || px > 0;
-        pad.up = ay < -40 || py < 0; pad.down = ay > 40 || py > 0;
+        // cruceta: PovY +100 arriba y -100 abajo (como XInput en SFML, Window.cpp); la palanca, Y positiva abajo
+        pad.up = ay < -40 || py > 0; pad.down = ay > 40 || py < 0;
         pad.jump = x; pad.attack = sf::Joystick::isButtonPressed(0, attackButton);   // config.ini [mando] atacar
         bool manual = pad.left || pad.right || pad.jump || pad.attack || pad.down;
         if (autoplay && !manual) pad = bot.drive(level_, player_, enemies_, f);
@@ -1897,6 +1937,18 @@ void Game::frame(float dt) {
                 } else if (tgt && (tgt->b.pos.x < player_.b.pos.x) == player_.facingLeft) pad.attack = !prevAttackTest_;
             }
         }
+        // piloto: se desvía a por el oro, los objetos y los cofres cerrados que tenga cerca y a su altura (hasta 3 s)
+        if (autoplay && !manual && !testBoss && !showHitboxes && player_.b.onGround && lootT_ < 3) {
+            const sf::Vector2f* best = nullptr; float bd = 80;
+            for (auto& it : items_)
+                if (it.price == 0 && it.b.onGround && fabsf(it.b.pos.y - player_.b.pos.y) < 4 && fabsf(it.b.pos.x - player_.b.pos.x) < bd) { bd = fabsf(it.b.pos.x - player_.b.pos.x); best = &it.b.pos; }
+            for (auto& c : chests_)
+                if (!c.open && fabsf(c.pos.y - player_.b.pos.y) < 4 && fabsf(c.pos.x - player_.b.pos.x) < bd) { bd = fabsf(c.pos.x - player_.b.pos.x); best = &c.pos; }
+            if (best && bd > 3) {
+                bool l = best->x < player_.b.pos.x;
+                pad.left = l; pad.right = !l; pad.jump = player_.b.hitWall; lootT_ += dt;
+            } else if (!best) lootT_ = 0;
+        }
         // arma-*.cfg con «ciclo»: el arma siguiente cada 4 s (prueba de todas las armas sin mando)
         if (startWeapon == "ciclo") { static float cycT = 0; cycT += dt; if (cycT >= 4) { cycT = 0; cycleWeapon(1); } }
         // L y R: arma anterior y siguiente (prueba de todas las armas de attacks.json)
@@ -1904,8 +1956,43 @@ void Game::frame(float dt) {
         if (lb && !prevL_) cycleWeapon(-1);
         if (rb && !prevR_) cycleWeapon(1);
         prevL_ = lb; prevR_ = rb;
+        // tienda-*.cfg con el piloto: abre el cofre de prueba, compra lo de los tres pedestales, abre la mochila y
+        // equipa el arma comprada (para verlo y medirlo sin mando)
+        if (testShop && autoplay && !manual && floor_ == 1 && shopStage_ < 8) {
+            shopTestT_ += dt;
+            pad = Pad(); bot.stuckFloor = 0;   // quieto a propósito: no cuenta como atasco
+            std::vector<sf::Vector2f> at;
+            if (testChest_ >= 0) at.push_back(chests_[testChest_].pos);
+            for (auto& it : items_) if (it.price > 0) { at.push_back(it.b.pos); break; }   // el primer pedestal que queda
+            if (shopStage_ < 4 && shopTestT_ >= 2.f + 2.f * shopStage_) {
+                size_t k = shopStage_ == 0 ? 0 : at.size() - 1;
+                if (k < at.size()) { player_.b.pos = at[k]; player_.b.vel = sf::Vector2f(0, 0); }
+                std::string near;
+                for (auto& it : items_) { char b[64]; snprintf(b, sizeof b, " %s(%.0f,%.0f)", itemName(it), it.b.pos.x, it.b.pos.y); near += b; }
+                LOGI("[tienda] prueba %d: al %s, jugador x %.0f y %.0f, oro %d | objetos:%s", shopStage_, shopStage_ == 0 ? "cofre" : "pedestal",
+                     player_.b.pos.x, player_.b.pos.y, gold, near.c_str());
+                shopStage_++;
+            } else if (shopStage_ == 4 && shopTestT_ >= 11) { invOpen_ = true; shopStage_++; LOGI("[tienda] prueba: mochila abierta, %u objetos", (unsigned)inv_.size()); }
+            else if (shopStage_ == 5 && shopTestT_ >= 13) {
+                for (int i = 0; i < (int)inv_.size(); i++) if (inv_[i].kind == ItemWeapon) { invSel_ = i; useSlot(i); break; }
+                shopStage_++;
+            } else if (shopStage_ == 6 && shopTestT_ >= 15) {
+                for (int i = 0; i < (int)inv_.size(); i++) if (inv_[i].kind == ItemPotionVitUp || inv_[i].kind == ItemPotionStrUp) { invSel_ = i; useSlot(i); break; }
+                shopStage_++;
+            } else if (shopStage_ == 7 && shopTestT_ >= 17) {
+                invOpen_ = false; shopStage_++;
+                bot.plan(level_, player_.b.pos, level_.exit());
+                // y una moneda a 40 px en el mismo suelo, para ver al piloto desviarse a por ella
+                for (float dx : {40.f, -40.f}) {
+                    int tx = (int)floorf((player_.b.pos.x + dx) / TILE), ty = (int)floorf((player_.b.pos.y - 1) / TILE);
+                    if (level_.standable(tx, ty)) { dropGold(sf::Vector2f(player_.b.pos.x + dx, player_.b.pos.y), 7); break; }
+                }
+            }
+        }
+        if (stepInventory()) pad = Pad();   // mochila abierta: el jugador se queda quieto
         prevAttackTest_ = pad.attack;
         player_.step(level_, pad, f);
+        stepItems(f, pad, autoplay && !manual);
         if (player_.shot.want) {
             player_.shot.want = false;
             fire(player_.shot.kind, player_.shot.pos, player_.shot.vel, player_.shot.minD, player_.shot.maxD, TeamPlayer, player_.shot.kb);
@@ -1980,6 +2067,7 @@ void Game::frame(float dt) {
         level_.drawSpikes(window, vr);
         drawFrame(window, assets().exitDoor, 16, 16, (int)(floorT_ * 8) % 2, level_.exit(), false,
                   bossAlive() ? sf::Color(255, 90, 90) : sf::Color::White);   // roja: cerrada hasta derrotar al jefe
+        drawItems();
         drawEnemies();
         player_.draw(window);
         if (showHitboxes) drawHitboxes();
@@ -2032,6 +2120,7 @@ void Game::frame(float dt) {
         window.draw(text_);
         snprintf(buf, sizeof buf, "%s - %s", classDef(player_.cls).name, player_.weapon ? player_.weapon->name.c_str() : "-");
         text_.setString(buf); text_.setPosition(6, 16); window.draw(text_);
+        drawInventory();
         if (state_ == Dead) {
             sf::RectangleShape veil(sf::Vector2f(480, 272)); veil.setFillColor(sf::Color(0, 0, 0, 150)); window.draw(veil);
             centered("HAS MUERTO", 120, sf::Color(220, 60, 60));

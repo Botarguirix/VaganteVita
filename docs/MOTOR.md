@@ -94,4 +94,17 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
      la clase. Arma inicial elegida por mí: espada, daga, varita de fuego, sin arma, arco.
    - **Pendiente de comparar en el PC:** el emparejamiento arma → guion, el arma inicial de cada clase, el daño de los
      hechizos y la velocidad de las flechas.
-7. Objetos e inventario: recoger armas en vez de cambiarlas con L/R.
+7. 🟡 (builds 111–129) **Objetos, mochila y tienda** (`items.cpp`).
+   - **Del original:** los tipos (`Item::ItemType` del PDB: oro 0, poción de curar 6, de fuerza 13, de vitalidad 17,
+     armas 43–98) y las ranuras de equipo (`Inventory::EquipmentSlots`). Cofres: las entidades «Chest» de cada sala
+     de `rooms.json`, con `chestType` 0 (564) o 1 (31). Tienda: la tesela de tipo 8, que en el acto 1 llevan todas las
+     salas de entrada (claves 257 y 260). Sprites: `items/potions.png` (celdas de 20 px, grande y pequeña),
+     `chest.png` (16 px: cerrado y abierto por tipo), `monster/shopkeeper/idle.png`, `doodads/shop_*.png`,
+     `gui/gold_coin.png`, `gui/menu_inventory.png`; sonidos de oro, cofre, poción, equipar y tendero.
+   - **Provisional (mío):** hasta 4 cofres por piso; el cofre da 5–15 de oro y la mitad de las veces un objeto (el de
+     tipo 1, siempre un arma); la mitad de los monstruos sueltan 1–4 de oro, el mimo un objeto y el jefe 30 de oro y
+     un arma; la tienda, solo en el piso de antes del jefe, con poción de curar (25), un arma (40–70) y otra poción
+     (60); curar da la mitad de la vida; vitalidad +1 VIT, fuerza +1 STR; el color de cada poción es fijo (el original
+     lo baraja); mochila de 8; recoger y comprar con abajo, el oro solo tocándolo; triángulo abre la mochila (X usa,
+     círculo tira); la mochila no para el juego.
+   - **Pendiente:** el resto de objetos, que el tendero se enfade, y comparar todo lo anterior en el PC.

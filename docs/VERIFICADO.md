@@ -240,3 +240,13 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **No verificado:** L/R con el mando de verdad (la inyección de R del agente no llega); la postura del arco y del golpe
   pesado en una captura de cerca; la ballesta y el cuerpo a cuerpo en pantalla. Emparejamiento arma → guion, arma
   inicial y daño de los hechizos: provisionales.
+
+## Builds 111–129: objetos, mochila y tienda (18-12-2026, .48)
+- **Tienda**, VISTO (capturas 111, 116, 125–128): cartel SHOP, tendero, tres pedestales con precio (25 / 40–70 / 60).
+- **Compras**, VISTO (registro 114–116 con el piloto; 129 a mano con abajo): el oro baja y el objeto va a la mochila.
+- **Cofre**, VISTO (registro 112–116): se abre y suelta oro y un objeto (una varita, por ejemplo).
+- **Mochila**, VISTO (capturas 114, 116, 127): panel con 8 casillas, nombre del objeto; equipar cambia el arma del
+  marcador; beber vitalidad sube la vida a 110/110.
+- **Oro de monstruos**, VISTO (registro 124): 20 soltado, 16 recogido por el piloto.
+- **Cruceta arriba/abajo**, VISTO (129): abajo ya compra; antes la cruceta los tenía invertidos.
+- **No verificado:** círculo (tirar) con el mando; pociones de fuerza en el daño; ningún valor comparado con el PC.
