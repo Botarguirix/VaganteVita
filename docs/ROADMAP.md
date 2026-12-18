@@ -33,7 +33,7 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - ✅ 031: piso siguiente generado en el núcleo 1; cambio de piso 4,6 ms en el hilo principal (antes 25–85 ms), 59,9 fps, frame máx. 16,9 ms.
 - ✅ 032: piso 1 a tamaño real, piloto sin bucle, 5 cambios de piso de 3,6–4,9 ms.
 - ✅ 034: tirones de ~84 ms resueltos (atlas de la fuente precargado); 0 frames lentos en 3 min.
-- ✅ 035: marcas del editor ocultas ("W" = agua, "S" = tienda) y agua dibujada de forma provisional.
+- ✅ 035: marcas del editor ocultas ("W" = agua; "S" solo aparece en las salas de entrada) y agua dibujada de forma provisional.
 - ⬜ Física del agua y tienda (vendrán con `generateWater` y `Shop` del original); el piloto replanifica en cada frame cuando no hay camino.
 
 ## Fase 2 — Núcleo del juego (reconstruir desde el pseudocódigo) ⬜
