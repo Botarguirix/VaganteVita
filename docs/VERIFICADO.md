@@ -177,3 +177,14 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
   máx. 17,6 ms; la VRAM vuelve a su nivel. Antes: 45 ms de golpe y un frame de 62 ms (070–072).
 - **No verificado:** que no suene un efecto ya borrado. Se calla con `stopBuffer` y se borra 100 ms después, pero no he
   provocado el caso a propósito.
+
+## Builds 080–087: caché de sonidos, subida de 3 ms, relojes al máximo (18-12-2026, .48)
+- **Caché de sonidos**, VISTO 080–087 (registro):
+  - crearla la primera vez cuesta 1,1 s de comprimir y 2,7 s de escribir;
+  - después se lee en 1,2 s (7,8 MiB) en vez de 2,4 s desde `data.vra`;
+  - los 133 sonidos, idénticos al `.wav` en todas las pasadas.
+- **Subida de 3 ms por frame**, VISTO 085–087: acto entero en 2,74 s (DXT5 desde las cachés), frame máx. ≤ 20,6 ms, 60 fps,
+  0 cortes.
+- **Relojes al máximo**, VISTO 086–087: el registro confirma CPU 444, GPU 222, bus 222 y xbar 166 MHz. Música del título a
+  los 2,07 s.
+- **No verificado:** batería y temperatura en partidas largas con los relojes al máximo.

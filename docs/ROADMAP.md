@@ -49,7 +49,7 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
    ✅ 070–072: **acto 1 completo** (2153 recursos): 5,4 s desde la caché DXT5, 52,6 MiB de VRAM libres, 60 fps, y el
    pool RAM de 64 MiB basta.
    ✅ 073–079: liberar por partes (frame máx. 17,6 ms en vez de 62) y 0 cortes de audio (la música se ceba antes de sonar).
-   Opcional: cachear los sonidos ya convertidos (2,3 s de los 5,4).
+   ✅ 080–087: caché de sonidos sin pérdida, subida de 3 ms por frame y relojes al máximo: **acto 1 entero en 2,74 s**.
 3. ⏸ `GameEngine`, entidades y colisiones: **pendiente de decidir el enfoque**. No se traducirá el código descompilado del
    juego; la opción es un motor propio que use tus datos en tiempo de ejecución y las cifras ya documentadas.
 4. `Config` e `Input` sobre el lector de `.ini`.
@@ -69,6 +69,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - Jefes (`BossFinal`, `BossWorm`…), resto de actos, guardado.
 
 ## Fase 6 — Rendimiento e hilos ⬜
+- **Orden decidido (18-12-2026):** relojes al máximo (444/222/222/166) mientras se completa el juego. Primero, que la
+  lógica concuerde y el juego esté al 100 %; después se afina y se bajan los relojes poco a poco.
 - Núcleos: lógica 0, dibujo 1, carga y generación 2, audio 3.
 - Medir los pisos más cargados (enemigos, proyectiles, partículas).
 - Recortes previstos: partículas, posproceso, minimapa a medio ritmo; último recurso, lógica a 60 y dibujo a 30.
@@ -81,8 +83,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - `piloto-*.cfg`: piloto automático. `recorrido-*.cfg`: teletransporte a la salida cada N segundos (Select a mano). `semilla-*.cfg`: mundo fijo.
   `dxt-*.cfg`: texturas en DXT5. `recursos-*.cfg`: prueba de carga de grupos del ResourceManager. `acto-*.cfg`: carga
   del acto 1 completo.
-  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  `subida-*.cfg`: ms de subida a la GPU por frame.
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Decidir el enfoque del hito 3 (motor propio).
-2. `ResourceManager`: cachear los sonidos convertidos (opcional, antes de los actos 2–4).
+1. Hito 3: motor propio (lógica que concuerde con el original), sobre el `ResourceManager` ya medido.

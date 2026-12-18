@@ -3,7 +3,8 @@
 // - El hilo principal sube a la GPU lo ya descodificado con un presupuesto de tiempo por frame (pump), para no
 //   pasar de 16,7 ms mientras se carga.
 // - Los grupos se piden por prefijo de ruta (p. ej. "gfx/enemy/act1/") y se pueden liberar enteros. Imágenes .png y
-//   sonidos .wav; con el modo DXT5, caché comprimida por grupo en ux0.
+//   sonidos .wav; con el modo DXT5, caché comprimida por grupo en ux0. Los sonidos tienen siempre su caché (PCM
+//   comprimido sin pérdida, cache/snd).
 #pragma once
 #include <cstdint>
 #include <string>
@@ -21,6 +22,9 @@ struct Stats {
     unsigned sounds = 0, dxtImages = 0, cacheHits = 0, cacheWrites = 0;
     double requestMs = 0, readMs = 0, decodeMs = 0, compressMs = 0, uploadMs = 0, maxUploadFrameMs = 0;
     double soundMs = 0, cacheMs = 0, cacheWriteMs = 0;
+    unsigned sndCacheHits = 0, sndCacheWrites = 0;
+    double sndCacheMs = 0, sndCacheReadMs = 0, sndPackMs = 0, sndCacheWriteMs = 0;
+    size_t sndCacheBytes = 0;
     size_t bytesRgba = 0, soundBytes = 0, cacheBytes = 0;
 };
 
@@ -46,7 +50,8 @@ bool dxtMode();
 // Libera las del prefijo: get()/sound() dejan de darlas al momento; pump() las quita y destruye poco a poco.
 // Devuelve 0 (no las cuenta, para no recorrer las tablas aquí; ver stats().released / freed).
 unsigned release(const std::string& prefix);
-size_t pendingFree();   // cuántas faltan por destruir
+size_t pendingFree();
+unsigned verifySounds(unsigned& checked);   // pruebas: sonidos distintos del .wav original (bloquea)   // cuántas faltan por destruir
 const Stats& stats();
 void resetStats();
 size_t loadedCount();

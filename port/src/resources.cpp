@@ -5,6 +5,7 @@
 #include "log.h"
 #include "vra.h"
 #include <unordered_set>
+#include <algorithm>
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/threadmgr.h>
@@ -30,6 +31,7 @@ struct Decoded {
 };
 
 const char* kCacheDir = "ux0:data/vagante/cache/dxt";
+const char* kSndDir = "ux0:data/vagante/cache/snd";
 Vra* g_vra = nullptr;
 SceUID g_mtx = -1, g_sema = -1, g_thread = -1;
 volatile bool g_run = false;
@@ -98,6 +100,133 @@ bool readCache(const std::string& prefix, const std::vector<std::string>& names)
     return true;
 }
 
+// ---- caché de sonidos: PCM s16 ya convertido, comprimido sin pérdida ----
+// Archivo: "VSN2", u32 n, n × { u16 lnombre, nombre, u32 tamaño en data.vra, u8 canales, u32 hz, u32 muestras,
+// u32 lbloques, bloques }. Cada bloque = 64 muestras: u8 bits por muestra y las diferencias con la muestra anterior del
+// mismo canal (zigzag) empaquetadas con esos bits. Queda en ~51 % del PCM (zlib: 49 %, pero en la Vita descomprimirlo
+// costaba 1,3 s para 15 MiB, build 081; esto es solo desempaquetar). Leer va a ~9 MiB/s: lo que cuenta es el tamaño.
+const unsigned kSndBlock = 64;
+
+void packSound(std::vector<uint8_t>& pack, const std::string& name, const ::SoundBuffer& sb) {
+    size_t n = sb.pcm.size(); int ch = sb.channels;
+    std::vector<uint8_t> enc;
+    enc.reserve(n);
+    uint32_t z[kSndBlock];
+    for (size_t s0 = 0; s0 < n; s0 += kSndBlock) {
+        unsigned cnt = (unsigned)std::min<size_t>(kSndBlock, n - s0); uint32_t mx = 0;
+        for (unsigned i = 0; i < cnt; i++) {
+            size_t k = s0 + i;
+            int32_t d = (int32_t)sb.pcm[k] - (k >= (size_t)ch ? sb.pcm[k - ch] : 0);
+            z[i] = ((uint32_t)d << 1) ^ (uint32_t)(d >> 31);
+            if (z[i] > mx) mx = z[i];
+        }
+        unsigned bw = 0; while (bw < 32 && (mx >> bw)) bw++;
+        enc.push_back((uint8_t)bw);
+        uint64_t acc = 0; unsigned have = 0;
+        for (unsigned i = 0; i < cnt; i++) {
+            acc |= (uint64_t)z[i] << have; have += bw;
+            while (have >= 8) { enc.push_back((uint8_t)acc); acc >>= 8; have -= 8; }
+        }
+        if (have) enc.push_back((uint8_t)acc);
+    }
+    put<uint16_t>(pack, (uint16_t)name.size()); pack.insert(pack.end(), name.begin(), name.end());
+    put<uint32_t>(pack, g_vra->find(name)->size); pack.push_back((uint8_t)ch);
+    put<uint32_t>(pack, (uint32_t)sb.rate); put<uint32_t>(pack, (uint32_t)n); put<uint32_t>(pack, (uint32_t)enc.size());
+    pack.insert(pack.end(), enc.begin(), enc.end());
+}
+
+// Desempaqueta n muestras; false si los datos no cuadran. Lee 32 bits de golpe (los datos llevan 4 bytes de relleno
+// al final del archivo) y va sin ramas por muestra: la versión byte a byte tardaba 1,1 s con 15 MiB a 333 MHz (083).
+template <int CH>
+bool unpackSoundT(const uint8_t* p, size_t len, int16_t* out, size_t n) {
+    const uint8_t* end = p + len;
+    int16_t prev[2] = {0, 0};
+    for (size_t s0 = 0; s0 < n; s0 += kSndBlock) {
+        if (p >= end) return false;
+        unsigned cnt = (unsigned)std::min<size_t>(kSndBlock, n - s0), bw = *p++;
+        if (bw > 17) return false;   // una diferencia de s16 cabe en 17 bits
+        size_t bytes = (bw * cnt + 7) / 8;
+        if (p + bytes > end) return false;
+        int16_t* o = out + s0;
+        if (bw == 0) {   // silencio o tono constante: repetir
+            for (unsigned i = 0; i < cnt; i++) o[i] = prev[(s0 + i) % CH];
+        } else {
+            uint64_t acc = 0; unsigned have = 0; const uint32_t mask = (1u << bw) - 1;
+            const uint8_t* q = p;
+            unsigned c = (unsigned)(s0 % CH);
+            for (unsigned i = 0; i < cnt; i++) {
+                if (have < bw) { uint32_t w; memcpy(&w, q, 4); q += 4; acc |= (uint64_t)w << have; have += 32; }
+                uint32_t zz = (uint32_t)acc & mask; acc >>= bw; have -= bw;
+                int32_t d = (int32_t)(zz >> 1) ^ -(int32_t)(zz & 1);
+                int16_t v = (int16_t)(d + prev[c]);
+                o[i] = v; prev[c] = v;
+                if (CH == 2) c ^= 1;
+            }
+        }
+        p += bytes;
+    }
+    return p == end;
+}
+bool unpackSound(const uint8_t* p, size_t len, int ch, int16_t* out, size_t n) {
+    return ch == 1 ? unpackSoundT<1>(p, len, out, n) : unpackSoundT<2>(p, len, out, n);
+}
+
+std::string sndPath(const std::string& key) {
+    std::string f = key;
+    for (char& c : f) if (c == '/' || c == '\\' || c == ':') c = '_';
+    return std::string(kSndDir) + "/" + f + ".vsn";
+}
+
+bool writeFile(const std::string& path, const std::vector<uint8_t>& b) {
+    std::string tmp = path + ".tmp";
+    SceUID fd = sceIoOpen(tmp.c_str(), SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+    bool ok = fd >= 0 && sceIoWrite(fd, b.data(), b.size()) == (int)b.size();
+    if (fd >= 0) sceIoClose(fd);
+    if (ok) { sceIoRemove(path.c_str()); ok = sceIoRename(tmp.c_str(), path.c_str()) >= 0; }
+    return ok;
+}
+
+bool readSoundCache(const std::string& key, const std::vector<std::string>& names) {
+    std::string path = sndPath(key);
+    SceIoStat st;
+    if (sceIoGetstat(path.c_str(), &st) < 0 || st.st_size < 8) return false;
+    uint64_t t0 = logNowUs();
+    std::vector<uint8_t> b((size_t)st.st_size + 8);   // + relleno: unpackSound lee 32 bits de golpe
+    SceUID fd = sceIoOpen(path.c_str(), SCE_O_RDONLY, 0);
+    if (fd < 0) return false;
+    bool okRead = sceIoRead(fd, b.data(), (size_t)st.st_size) == (int)st.st_size;
+    sceIoClose(fd);
+    b.resize((size_t)st.st_size + 8);
+    size_t fileSize = (size_t)st.st_size;
+    uint64_t t1 = logNowUs();
+    if (!okRead || memcmp(b.data(), "VSN2", 4)) return false;   // VSN1 (zlib) se rehace
+    uint32_t n; memcpy(&n, &b[4], 4);
+    if (n != names.size()) return false;
+    std::vector<Decoded*> out;
+    size_t p = 8; bool ok = true;
+    for (uint32_t i = 0; i < n && ok; i++) {
+        uint16_t ln; uint32_t src, hz, cnt, clen; uint8_t ch;
+        if (p + 2 > fileSize) { ok = false; break; }
+        memcpy(&ln, &b[p], 2); p += 2;
+        if (p + ln + 17 > fileSize) { ok = false; break; }
+        std::string name((const char*)&b[p], ln); p += ln;
+        memcpy(&src, &b[p], 4); p += 4; ch = b[p++]; memcpy(&hz, &b[p], 4); p += 4; memcpy(&cnt, &b[p], 4); p += 4;
+        memcpy(&clen, &b[p], 4); p += 4;
+        const VraEntry* e = g_vra->find(name);
+        if (!e || e->size != src || p + clen > fileSize || ch < 1 || ch > 2) { ok = false; break; }
+        ::SoundBuffer* sb = new ::SoundBuffer; sb->channels = ch; sb->rate = (int)hz; sb->pcm.resize(cnt);
+        if (!unpackSound(&b[p], clen, ch, sb->pcm.data(), cnt)) { delete sb; ok = false; break; }
+        p += clen;
+        Decoded* dd = new Decoded; dd->name = name; dd->kind = K_WAV; dd->snd = sb;
+        out.push_back(dd);
+    }
+    if (!ok) { for (auto* d : out) { delete d->snd; delete d; } LOGI("[recursos] caché %s no vale: se rehace", path.c_str()); return false; }
+    { Lock l; g_st.sndCacheHits++; g_st.sndCacheReadMs += (t1 - t0) / 1e3; g_st.sndCacheMs += (logNowUs() - t0) / 1e3;
+      g_st.sndCacheBytes += fileSize; for (auto* d : out) g_st.soundBytes += d->snd->pcm.size() * 2; }
+    for (auto* d : out) push(d);
+    return true;
+}
+
 void loadGroup(const Job& job) {
     const std::string& prefix = job.key;
     uint64_t t0 = logNowUs();
@@ -119,14 +248,26 @@ void loadGroup(const Job& job) {
     { Lock l; g_st.queued += png.size() + wav.size(); g_st.requestMs += (logNowUs() - t0) / 1e3; }
 
     std::vector<uint8_t> file;
+    std::vector<uint8_t> spack;
+    bool sndCached = !wav.empty() && readSoundCache(prefix, wav);
+    bool spackOk = !sndCached;
+    if (spackOk) { spack.insert(spack.end(), {'V', 'S', 'N', '2'}); put<uint32_t>(spack, (uint32_t)wav.size()); }
     for (auto& name : wav) {
+        if (sndCached) break;
         uint64_t a = logNowUs();
         ::SoundBuffer* sb = new ::SoundBuffer;
         bool ok = g_vra->read(name, file) && sb->loadWav(file.data(), file.size());
         { Lock l; g_st.soundMs += (logNowUs() - a) / 1e3; if (ok) g_st.soundBytes += sb->pcm.size() * 2; }
-        if (!ok) { delete sb; Lock l; g_st.failed++; LOGE("[recursos] no se pudo cargar %s", name.c_str()); continue; }
+        if (!ok) { delete sb; spackOk = false; Lock l; g_st.failed++; LOGE("[recursos] no se pudo cargar %s", name.c_str()); continue; }
+        { uint64_t a2 = logNowUs(); packSound(spack, name, *sb); Lock l; g_st.sndPackMs += (logNowUs() - a2) / 1e3; }
         Decoded* d = new Decoded; d->name = name; d->kind = K_WAV; d->snd = sb;
         push(d);
+    }
+    if (!wav.empty() && !sndCached && spackOk) {   // con algún fallo no se escribe (se intentará la próxima vez)
+        uint64_t a = logNowUs();
+        bool ok = writeFile(sndPath(prefix), spack);
+        Lock l; g_st.sndCacheWrites += ok; g_st.sndCacheWriteMs += (logNowUs() - a) / 1e3;
+        if (!ok) LOGE("[recursos] no se pudo guardar la caché de sonidos %s", prefix.c_str());
     }
 
     if (png.empty()) return;
@@ -190,6 +331,7 @@ bool init(Vra* vra) {
     g_vra = vra;
     sceIoMkdir("ux0:data/vagante/cache", 0777);
     sceIoMkdir(kCacheDir, 0777);
+    sceIoMkdir(kSndDir, 0777);
     g_mtx = sceKernelCreateMutex("vg_res", 0, 0, nullptr);
     g_sema = sceKernelCreateSema("vg_res", 0, 0, 1 << 20, nullptr);
     // núcleo 2, prioridad 180: por debajo del descodificador AAC (0x50) y del hilo principal
@@ -301,6 +443,21 @@ void pump(double budgetMs) {
 }
 
 bool idle() { Lock l; return g_prefixes.empty() && g_ready.empty() && !g_busy && !g_pendingPart; }
+// Para pruebas: compara cada sonido cargado con el .wav de data.vra, muestra a muestra. Bloquea (lee ~20 MiB).
+unsigned verifySounds(unsigned& checked) {
+    unsigned bad = 0; checked = 0;
+    std::vector<uint8_t> file;
+    for (auto& kv : g_snd) {
+        ::SoundBuffer ref;
+        if (!g_vra->read(kv.first, file) || !ref.loadWav(file.data(), file.size())) { bad++; continue; }
+        checked++;
+        const ::SoundBuffer& s = *kv.second;
+        if (ref.channels != s.channels || ref.rate != s.rate || ref.pcm != s.pcm) {
+            bad++; LOGE("[recursos] sonido distinto del original: %s", kv.first.c_str());
+        }
+    }
+    return bad;
+}
 size_t pendingFree() { return g_releaseQ.size() + g_freeTex.size() + g_freeSnd.size(); }
 
 static bool releasableAny(const std::string& name);

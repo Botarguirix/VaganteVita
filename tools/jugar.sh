@@ -6,6 +6,7 @@
 #   jugador se teletransporta a la salida (aparece en la entrada del siguiente), esté donde esté.
 #   Con SEMILLA=<número> en el entorno: sube semilla-<etiqueta>.cfg y el mundo es siempre el mismo (mundo fijo).
 #   Con ACTO=1 en el entorno: sube acto-<etiqueta>.cfg (a los 5 s carga todo lo del acto 1 y lo mide).
+#   Con SUBIDA=<ms> en el entorno: sube subida-<etiqueta>.cfg (presupuesto de subida a la GPU por frame; 1 por defecto).
 #   Con DXT=1 en el entorno: sube dxt-<etiqueta>.cfg (texturas en DXT5 con caché en ux0).
 #   Con "manual": el agente pulsa la secuencia PULSAR="..." (ficheros tools/vita_input/tap_*.json) entre capturas.
 set -u
@@ -21,6 +22,9 @@ if [ "$MODE" != "manual" ]; then
 fi
 if [ -n "${RECURSOS:-}" ]; then
   printf '1' > /tmp/vg_recursos; $A fs upload --yes /tmp/vg_recursos "$D/recursos-$TAG.cfg" >/dev/null
+fi
+if [ -n "${SUBIDA:-}" ]; then
+  printf '%s' "$SUBIDA" > /tmp/vg_subida; $A fs upload --yes /tmp/vg_subida "$D/subida-$TAG.cfg" >/dev/null
 fi
 if [ -n "${ACTO:-}" ]; then
   printf '1' > /tmp/vg_acto; $A fs upload --yes /tmp/vg_acto "$D/acto-$TAG.cfg" >/dev/null
@@ -53,6 +57,7 @@ sleep 3
 [ "$MODE" != "manual" ] && $A fs move "$D/piloto-$TAG.cfg" "$D/usado-$TAG.cfg" >/dev/null 2>&1
 [ -n "${SEMILLA:-}" ] && $A fs move "$D/semilla-$TAG.cfg" "$D/usado-semilla-$TAG.cfg" >/dev/null 2>&1
 [ -n "${RECORRIDO:-}" ] && $A fs move "$D/recorrido-$TAG.cfg" "$D/usado-recorrido-$TAG.cfg" >/dev/null 2>&1
+[ -n "${SUBIDA:-}" ] && $A fs move "$D/subida-$TAG.cfg" "$D/usado-subida-$TAG.cfg" >/dev/null 2>&1
 [ -n "${ACTO:-}" ] && $A fs move "$D/acto-$TAG.cfg" "$D/usado-acto-$TAG.cfg" >/dev/null 2>&1
 [ -n "${DXT:-}" ] && $A fs move "$D/dxt-$TAG.cfg" "$D/usado-dxt-$TAG.cfg" >/dev/null 2>&1
 [ -n "${RECURSOS:-}" ] && $A fs move "$D/recursos-$TAG.cfg" "$D/usado-recursos-$TAG.cfg" >/dev/null 2>&1

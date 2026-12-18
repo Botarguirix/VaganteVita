@@ -4,6 +4,27 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Caché de sonidos, subida de 3 ms y relojes al máximo (builds 080–087)
+- **Caché de sonidos** por grupo en `ux0:data/vagante/cache/snd/<grupo>.vsn`. Siempre activa, sin pérdida, y se rehace sola
+  si cambia `data.vra`. Formato propio:
+  - diferencias por canal en bloques de 64 muestras, con los bits justos por bloque: el 51 % del PCM;
+  - zlib dejaba un 49 %, pero en la Vita descomprimirlo costaba 1,3 s (081).
+  - Desempaquetar lee 32 bits de golpe y separa mono y estéreo (de 1,1 s a 0,65 s).
+  - Comprobado muestra a muestra contra los `.wav`: **0 distintos** de 133, en 080–087.
+- **El límite era la subida a la GPU:** con 1 ms por frame, subir las 2001 imágenes (~310 ms de trabajo) se reparte en
+  ~5 s, aunque el hilo de carga acabe antes.
+  - Con 3 ms por frame (085), el acto carga en 3,2 s con el mismo frame máximo.
+  - `pump` usa ahora 3 ms por defecto; `subida-*.cfg` / `SUBIDA=n` lo cambia para pruebas.
+- **Relojes al máximo** (decisión del usuario): CPU 444, GPU 222, bus 222, xbar 166 MHz. Antes iba a 333/111.
+  - Se bajarán poco a poco al final.
+  - Prioridad: que la lógica concuerde y terminar el juego al 100 %; después, afinar.
+- **Medido en la .48 (086 DXT5, 087 RGBA), con los relojes al máximo:**
+  - acto 1 entero: **2,74 s** desde las cachés (antes 5,4 s); 8,8 s en RGBA (antes 11,8 s);
+  - música del título a los **2,07 s** (antes 2,36);
+  - liberar el acto: 0,22 s, frame máx. 19,6 ms;
+  - frame máx. durante la carga 19,8–20,6 ms, 60 fps, 0 cortes.
+- Sigue la pausa de unos 2,3 s del final de la prueba, pero es la comprobación de sonidos: solo existe en `acto-*.cfg`.
+
 ## 18-12-2026 — Liberación por partes y corte de audio al arrancar (builds 073–079)
 - **Corte de audio:** no venía de la caché. Al arrancar la música, `playMusicAac` la activaba con el anillo vacío, y el
   primer bloque del mezclador lo contaba como corte. Por eso salía 1 corte en los primeros 5 s en 17 partidas (018–072).

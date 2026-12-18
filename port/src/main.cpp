@@ -113,8 +113,14 @@ static void logMemory(const char* when) {
 int main() {
     sceIoMkdir(DATA_DIR, 0777);
     logOpen(DATA_DIR "/port.log");
-    LOGI("VaganteVita 0.9 prototipo | CPU %d MHz, GPU %d MHz, bus %d MHz", scePowerGetArmClockFrequency(),
-         scePowerGetGpuClockFrequency(), scePowerGetBusClockFrequency());
+    // Relojes al máximo mientras se completa el juego (decisión del 18-12-2026); se bajarán poco a poco al final.
+    // Por defecto la Vita da 333 / 111 / 222 MHz (CPU / GPU / bus): todas las medidas hasta la build 085 son con esos.
+    scePowerSetArmClockFrequency(444);
+    scePowerSetBusClockFrequency(222);
+    scePowerSetGpuClockFrequency(222);
+    scePowerSetGpuXbarClockFrequency(166);
+    LOGI("VaganteVita 0.9 prototipo | CPU %d MHz, GPU %d MHz, bus %d MHz, xbar %d MHz", scePowerGetArmClockFrequency(),
+         scePowerGetGpuClockFrequency(), scePowerGetBusClockFrequency(), scePowerGetGpuXbarClockFrequency());
     // El hilo principal sin núcleo fijo podía caer en el núcleo 1, detrás de vg_rooms/vg_floor (prioridad 150): el
     // primer dibujo esperaba ~1,9 s a que terminara el primer piso (builds 049–052).
     sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), 0x10000 /* núcleo 0 */);
@@ -145,6 +151,8 @@ int main() {
          (unsigned)cfg.size(), (int)cfg.getBool("juego", "piloto", false), game.fixedSeed, game.tourSecs, (int)game.showMinimap,
          (int)gfx::dxt(), game.jumpButton, game.attackButton);
     bool texTest = false, resTest = false, actTest = false;
+    // Presupuesto de subida a la GPU por frame: 3 ms (085: acto entero en 3,2 s en vez de 5,3, mismo frame máx.). subida-*.cfg lo cambia.
+    double pumpMs = 3.0;
     // Piloto automático si hay algún ux0:data/vagante/piloto-*.cfg (el agente sube uno nuevo en cada partida y
     // al terminar lo renombra: no se puede sobrescribir ni reutilizar un nombre enviado a la papelera).
     bool autoplay = cfg.getBool("juego", "piloto", false);
@@ -163,6 +171,14 @@ int main() {
                 LOGI("mundo fijo por %s: semilla %u", de.d_name, game.fixedSeed);
             }
             else if (!strncmp(de.d_name, "dxt-", 4)) { gfx::setDxt(true); LOGI("texturas en DXT5 por %s", de.d_name); }
+            else if (!strncmp(de.d_name, "subida-", 7)) {
+                char path[256], buf[16] = {0};
+                snprintf(path, sizeof path, DATA_DIR "/%s", de.d_name);
+                SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+                if (fd >= 0) { sceIoRead(fd, buf, sizeof buf - 1); sceIoClose(fd); }
+                if (atof(buf) > 0) pumpMs = atof(buf);
+                LOGI("subida a la GPU: %.1f ms por frame por %s", pumpMs, de.d_name);
+            }
             else if (!strncmp(de.d_name, "acto-", 5)) { resTest = actTest = true; LOGI("prueba de acto completo activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recursos-", 9)) { resTest = true; LOGI("prueba de ResourceManager activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "prueba-texturas-", 16)) { texTest = true; LOGI("prueba de texturas activada por %s", de.d_name); }
@@ -232,7 +248,7 @@ int main() {
         pollMs = (logNowUs() - tp) / 1e3f;
         if (sf::Joystick::isButtonPressed(0, 6) && sf::Joystick::isButtonPressed(0, 7)) break;  // SELECT+START sale
         game.frame(dtUs / 1e6f);
-        res::pump(1.0);   // sube a la GPU lo ya descodificado: ~1 ms por frame (más de ~3 ms ya alarga el frame, 058)
+        res::pump(pumpMs);   // sube a la GPU lo ya descodificado (3 ms por frame; ver pumpMs)
         if (resTest) {
             if (resPhase == 1 && dtUs > resWorstUs) resWorstUs = dtUs;   // (fase 4 lo mide abajo)
             if (resPhase == 0 && logNowUs() + 1000000 >= resStart && !resPools) { gfx::logPools("antes de ResourceManager"); resPools = true; }
@@ -254,7 +270,16 @@ int main() {
                      "escritas (%.0f ms) | sonidos %u, %.1f MiB PCM en %.0f ms", res::dxtMode() ? "DXT5" : "RGBA", st.dxtImages,
                      st.compressMs, st.cacheHits, st.cacheBytes / 1048576.0, st.cacheMs, st.cacheWrites, st.cacheWriteMs,
                      st.sounds, st.soundBytes / 1048576.0, st.soundMs);
+                LOGP("[recursos] caché de sonidos: %u leídas (%.1f MiB en %.0f ms, de ellos leer %.0f ms) | %u escritas (comprimir "
+                     "%.0f ms, escribir %.0f ms) | sonidos desde data.vra %.0f ms", st.sndCacheHits, st.sndCacheBytes / 1048576.0,
+                     st.sndCacheMs, st.sndCacheReadMs, st.sndCacheWrites, st.sndPackMs, st.sndCacheWriteMs, st.soundMs);
                 gfx::logPools("con los recursos cargados");
+                if (actTest) {
+                    uint64_t tv = logNowUs(); unsigned checked = 0;
+                    unsigned bad = res::verifySounds(checked);
+                    LOGP("[recursos] comprobación de sonidos (bloquea; solo en la prueba): %u comparados con el .wav, %u distintos, %.0f ms",
+                         checked, bad, (logNowUs() - tv) / 1e3);
+                }
                 logMemory("con los recursos cargados");
                 // se ve en pantalla un rato, para comparar RGBA y DXT5 a ojo; luego se libera
                 game.debugOverlay = [] {
