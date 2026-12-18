@@ -23,6 +23,7 @@ public:
         for (auto& kv : index_) if (kv.first.size() >= n && !kv.first.compare(kv.first.size() - n, n, suffix)) r.push_back(kv.first);
         return r;
     }
+    template <class F> void forEach(F f) const { for (auto& kv : index_) f(kv.first); }   // sin copiar nombres
     uint32_t tailOffset() const { return tail_; }
 private:
     bool unpack(const char* vraPath, const std::string& raw);

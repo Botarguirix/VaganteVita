@@ -4,6 +4,19 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Live Area y fase 2: hitos 1 y 2 (builds 056–060)
+- **Live Area** con las imágenes del usuario: icono, fondo, botón de inicio y `pic0` (PNG de 8 bits con paleta). Vista en la
+  .48. Para ver los cambios hay que cerrar la Live Area abierta (despegar la esquina) y volver a abrirla; `content-rev` subido.
+- **Hito 1 cerrado:** lo que faltaba (corte del salto al soltar, caída máxima) se queda con diseño propio; no se leen más
+  funciones descompiladas para la lógica del juego.
+- **Hito 2, `ResourceManager` (`port/src/resources.*`, código propio):** hilo en el núcleo 2 (prioridad 180) que recorre el
+  índice de `data.vra`, lee (`sceIoPread`, ya se puede leer desde dos hilos) y descodifica; el hilo principal sube a la GPU
+  ~1 ms por frame y las imágenes grandes por franjas de 32 KiB. Prueba `recursos-*.cfg` / `RECURSOS=1` (060): 621 imágenes
+  (clase, interfaz, objetos, efectos, decorados; 17,3 MiB) en **3,0 s jugando**, frame máx. 19,4 ms, 0 cortes; leer 1,5 s y
+  descodificar 0,95 s en el núcleo 2; VRAM 75,9 → 58,5 MiB libres. Antes (056–058): frames de 20–61 ms por subir de golpe y por
+  recorrer el índice en el hilo principal.
+- **Hito 3 (`GameEngine`, entidades, colisiones):** en pausa hasta decidir el enfoque (ver ROADMAP).
+
 ## 17-12-2026 — Arranque: de 7,1 s a 2,7 s hasta la música del título (builds 049–055)
 - **vitaGL propia** (`tools/vitagl/compilar.sh` + `vitagl_vagante.patch`; baja vitaGL ee07531 a `work/vitagl`, LGPL-3.0):
   compilador de shaders bajo demanda, sin logotipo de arranque y con marcas de tiempo dentro de `vglInit`.

@@ -17,6 +17,9 @@ $A fs mkdir "$D" >/dev/null 2>&1
 if [ "$MODE" != "manual" ]; then
   printf '1' > /tmp/vg_piloto; $A fs upload --yes /tmp/vg_piloto "$D/piloto-$TAG.cfg" >/dev/null
 fi
+if [ -n "${RECURSOS:-}" ]; then
+  printf '1' > /tmp/vg_recursos; $A fs upload --yes /tmp/vg_recursos "$D/recursos-$TAG.cfg" >/dev/null
+fi
 if [ -n "${SEMILLA:-}" ]; then
   printf '%s' "$SEMILLA" > /tmp/vg_semilla; $A fs upload --yes /tmp/vg_semilla "$D/semilla-$TAG.cfg" >/dev/null
 fi
@@ -42,6 +45,7 @@ sleep 3
 [ "$MODE" != "manual" ] && $A fs move "$D/piloto-$TAG.cfg" "$D/usado-$TAG.cfg" >/dev/null 2>&1
 [ -n "${SEMILLA:-}" ] && $A fs move "$D/semilla-$TAG.cfg" "$D/usado-semilla-$TAG.cfg" >/dev/null 2>&1
 [ -n "${RECORRIDO:-}" ] && $A fs move "$D/recorrido-$TAG.cfg" "$D/usado-recorrido-$TAG.cfg" >/dev/null 2>&1
+[ -n "${RECURSOS:-}" ] && $A fs move "$D/recursos-$TAG.cfg" "$D/usado-recursos-$TAG.cfg" >/dev/null 2>&1
 $A fs move "$D/port.log" "$D/log_$TAG.txt" >/dev/null
 $A fs download "$D/log_$TAG.txt" "$OUT/log.txt" >/dev/null
 ls "$OUT" | wc -l

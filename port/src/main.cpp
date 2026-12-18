@@ -5,6 +5,7 @@
 #include "log.h"
 #include "vra.h"
 #include "ini.h"
+#include "resources.h"
 #include "game/proto.h"
 #include <vitaGL.h>
 #include <psp2/display.h>
@@ -143,7 +144,7 @@ int main() {
     LOGI("config: %u valores leídos (piloto %d, semilla %u, recorrido %.0f s, minimapa %d, dxt %d, saltar %d, atacar %d)",
          (unsigned)cfg.size(), (int)cfg.getBool("juego", "piloto", false), game.fixedSeed, game.tourSecs, (int)game.showMinimap,
          (int)gfx::dxt(), game.jumpButton, game.attackButton);
-    bool texTest = false;
+    bool texTest = false, resTest = false;
     // Piloto automático si hay algún ux0:data/vagante/piloto-*.cfg (el agente sube uno nuevo en cada partida y
     // al terminar lo renombra: no se puede sobrescribir ni reutilizar un nombre enviado a la papelera).
     bool autoplay = cfg.getBool("juego", "piloto", false);
@@ -162,6 +163,7 @@ int main() {
                 LOGI("mundo fijo por %s: semilla %u", de.d_name, game.fixedSeed);
             }
             else if (!strncmp(de.d_name, "dxt-", 4)) { gfx::setDxt(true); LOGI("texturas en DXT5 por %s", de.d_name); }
+            else if (!strncmp(de.d_name, "recursos-", 9)) { resTest = true; LOGI("prueba de ResourceManager activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "prueba-texturas-", 16)) { texTest = true; LOGI("prueba de texturas activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recorrido-", 10)) {
                 // recorrido: el archivo dice cuántos segundos quedarse en cada piso (20 si está vacío)
@@ -179,6 +181,13 @@ int main() {
     logMemory("tras cargar el prototipo");
     gfx::logPools("tras cargar el prototipo");
     if (texTest) textureTest(vra);
+    res::init(&vra);
+    // Prueba de ResourceManager (recursos-*.cfg): a los 5 s de partida pide lo que usaría el juego al entrar en un acto
+    // (clase, interfaz, objetos, efectos, decorados) y lo carga mientras se juega; registra tiempos, frames y VRAM.
+    static const char* kResGroups[] = {"gfx/classes/knight/", "gfx/gui/", "gfx/items/", "gfx/fx/", "gfx/doodads/"};
+    int resPhase = 0;
+    bool resPools = false;               // 0 esperando, 1 cargando, 2 hecho
+    uint64_t resT0 = 0, resStart = logNowUs() + 5000000, resWorstUs = 0;
 
     uint64_t last = logNowUs(), acc = 0, worst = 0;
     double sumLogic = 0, sumDraw = 0, maxLogic = 0;
@@ -189,7 +198,7 @@ int main() {
         uint64_t dtUs = now - last; last = now;
         acc += dtUs; frames++; if (dtUs > worst) worst = dtUs;
         // Frame lento (> 40 ms): desglose del frame que acaba de terminar, para cazar los tirones de ~84 ms
-        if (dtUs > 40000)
+        if (dtUs > (resPhase == 1 ? 20000u : 40000u))
             LOGP("[frame lento] %.1f ms: entrada %.2f, lógica %.2f, lote %.2f, swap %.2f, resto %.2f | texturas nuevas %u | piso %u",
                  dtUs / 1e3, pollMs, game.logicMs, game.drawMs, game.swapMs,
                  dtUs / 1e3 - pollMs - game.logicMs - game.drawMs - game.swapMs, gfx::texturesCreated() - texSeen, game.floorNum());
@@ -199,6 +208,30 @@ int main() {
         pollMs = (logNowUs() - tp) / 1e3f;
         if (sf::Joystick::isButtonPressed(0, 6) && sf::Joystick::isButtonPressed(0, 7)) break;  // SELECT+START sale
         game.frame(dtUs / 1e6f);
+        res::pump(1.0);   // sube a la GPU lo ya descodificado: ~1 ms por frame (más de ~3 ms ya alarga el frame, 058)
+        if (resTest) {
+            if (resPhase == 1 && dtUs > resWorstUs) resWorstUs = dtUs;
+            if (resPhase == 0 && logNowUs() + 1000000 >= resStart && !resPools) { gfx::logPools("antes de ResourceManager"); resPools = true; }
+            if (resPhase == 0 && logNowUs() >= resStart) {
+                unsigned n = 0;
+                for (auto* g : kResGroups) n += res::request(g);
+                (void)n;
+                LOGP("[recursos] pedidos %d grupos (el hilo de carga recorre el índice)", (int)(sizeof kResGroups / sizeof *kResGroups));
+                resT0 = logNowUs(); resPhase = 1;
+            } else if (resPhase == 1 && res::idle()) {
+                const res::Stats& st = res::stats();
+                LOGP("[recursos] %u en cola (índice %.1f ms en el núcleo 2), %u subidas, %u fallos en %.0f ms | núcleo 2: leer %.0f ms, descodificar %.0f ms | GPU (hilo "
+                     "principal): %.0f ms, máx %.2f ms por frame | %.1f MiB RGBA | frame máx durante la carga %.1f ms",
+                     st.queued, st.requestMs, st.uploaded, st.failed, (logNowUs() - resT0) / 1e3, st.readMs, st.decodeMs, st.uploadMs,
+                     st.maxUploadFrameMs, st.bytesRgba / 1048576.0, resWorstUs / 1e3);
+                gfx::logPools("con los recursos cargados");
+                uint64_t tr = logNowUs();
+                unsigned freed = 0;
+                for (auto* g : kResGroups) freed += res::release(g);
+                LOGP("[recursos] liberadas %u en %.1f ms", freed, (logNowUs() - tr) / 1e3);
+                resPhase = 2;
+            }
+        }
         sumLogic += game.logicMs; sumDraw += game.drawMs; if (game.logicMs > maxLogic) maxLogic = game.logicMs;
         if (acc >= 5000000) {
             float fps = frames / (acc / 1e6);
@@ -215,6 +248,7 @@ int main() {
         }
         // la espera de sincronía la hace vglSwapBuffers (antes se esperaba dos veces → frames de 33 ms)
     }
+    res::shutdown();
     logMemory("al salir");
     gfx::logPools("al salir");
     audio::shutdown();

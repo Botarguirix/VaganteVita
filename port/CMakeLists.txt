@@ -15,7 +15,8 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
 set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
 add_compile_options(-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -ffast-math -Wall)
 
-add_executable(vagante src/main.cpp src/vra.cpp src/log.cpp src/audio.cpp src/gfx.cpp src/ini.cpp src/sf/Graphics.cpp src/sf/Text.cpp src/sf/Audio.cpp src/sf/Window.cpp src/game/proto.cpp src/stb_vorbis_impl.c)
+add_executable(vagante src/main.cpp src/vra.cpp src/log.cpp src/audio.cpp src/gfx.cpp src/ini.cpp
+  src/resources.cpp src/sf/Graphics.cpp src/sf/Text.cpp src/sf/Audio.cpp src/sf/Window.cpp src/game/proto.cpp src/stb_vorbis_impl.c)
 # vitaGL con el compilador de shaders bajo demanda (tools/vitagl/compilar.sh: parche y script); si no está, la del sistema.
 set(VGL_LOCAL ${CMAKE_SOURCE_DIR}/../work/vitagl/libvitaGL.a)
 if(EXISTS ${VGL_LOCAL})
@@ -35,6 +36,7 @@ vita_create_self(eboot.bin vagante UNSAFE)
 vita_create_vpk(vagante.vpk ${VITA_TITLEID} eboot.bin
   VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME}
   FILE sce_sys/icon0.png sce_sys/icon0.png
+  FILE sce_sys/pic0.png sce_sys/pic0.png
   FILE sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
   FILE sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
   FILE sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml)

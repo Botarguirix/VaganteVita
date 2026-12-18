@@ -38,10 +38,13 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - ✅ 035: marcas del editor ocultas ("W" = agua; "S" solo aparece en las salas de entrada) y agua dibujada de forma provisional.
 - ⬜ Física del agua y tienda (vendrán con `generateWater` y `Shop` del original); el piloto replanifica en cada frame cuando no hay camino.
 
-## Fase 2 — Núcleo del juego (reconstruir desde el pseudocódigo) ⬜
-1. 🟡 **Recuperar del PDB las estructuras de las clases**: hecho el lector (13 161 clases) y el ensamblador anotado; primeros valores en [VALORES_ORIGINALES](VALORES_ORIGINALES.md). Ya están los atributos de las 5 clases y la vida y el daño de rata (0: fauna), limo y murciélago, aplicados al prototipo, igual que la aceleración, el rozamiento y las escaleras (build 041). Falta saber qué activa el ×0,7 del salto y cómo se corta el salto al soltar el botón.
-2. `ResourceManager`: carga de texturas y sonidos de `data.vra` en el núcleo 2; medir tiempo, RAM y VRAM reales.
-3. `GameEngine`, `Entity`/`Unit`, `CollisionSolver` y la BVH.
+## Fase 2 — Núcleo del juego (código propio sobre los datos del usuario) 🟡
+1. ✅ **Valores del original** (PDB y cifras sueltas): atributos de clase, vida y daño de rata/limo/murciélago, aceleración,
+   rozamiento, escaleras y salto. Lo que faltaba (corte del salto al soltar, caída máxima) queda con diseño propio.
+2. ✅ **`ResourceManager`** (060): imágenes de `data.vra` en segundo plano en el núcleo 2, subida a la GPU de ~1 ms por
+   frame y por franjas; 621 imágenes en 3 s jugando, frame máx. 19,4 ms, 0 cortes. Falta: sonidos y caché DXT5 por acto.
+3. ⏸ `GameEngine`, entidades y colisiones: **pendiente de decidir el enfoque**. No se traducirá el código descompilado del
+   juego; la opción es un motor propio que use tus datos en tiempo de ejecución y las cifras ya documentadas.
 4. `Config` e `Input` sobre el lector de `.ini`.
 5. `Client` sin red, Steam ni ImGui → **título y `MainMenu` originales**.
 
@@ -72,5 +75,5 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
   Desde el PC: `RECORRIDO=n SEMILLA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Cerrar la fase 2.1: corte del salto al soltar el botón y caída máxima del jugador.
-2. Empezar `ResourceManager` (carga por acto, caché DXT5) y medir la carga completa en la Vita (y si 64 MiB de pool RAM bastan).
+1. Decidir el enfoque del hito 3 (motor propio).
+2. `ResourceManager`: sonidos, caché DXT5 por acto y comprobar si 64 MiB de pool RAM bastan.

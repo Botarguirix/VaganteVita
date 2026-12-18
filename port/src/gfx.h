@@ -2,6 +2,7 @@
 // Vértice: posición en píxeles del destino (la CPU ya aplicó transformación y vista), UV normalizada, color RGBA8.
 // Todo lo que comparte textura y mezcla sale en una sola llamada glDrawArrays.
 #pragma once
+#include <vector>
 #include <cstdint>
 #include <cstddef>
 
@@ -22,6 +23,8 @@ void beginFrame();                 // limpia la pantalla
 void endFrame();                   // vacía el lote y presenta (espera 1 vblank)
 GfxTexture* createTexture(int w, int h, const void* rgba);
 GfxTexture* loadPng(const uint8_t* data, size_t size);
+// Solo descodifica (sin GL: se puede llamar desde otro hilo). Devuelve false si no es un PNG válido.
+bool decodePng(const uint8_t* data, size_t size, int& w, int& h, std::vector<uint8_t>& rgba);
 void updateTexture(GfxTexture* t, int x, int y, int w, int h, const void* rgba);
 void destroyTexture(GfxTexture* t);
 // Reserva n vértices del lote (tex nullptr = sin textura). quads: cada 4 vértices un quad; si no, triángulos.

@@ -357,7 +357,7 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
     b.vel.x = std::max(-maxRun, std::min(maxRun, b.vel.x));
     if (hurtT > 0) hurtT -= f;
     if (pad.jump && !jumpHeld && (b.onGround || climbing) && !pad.down) { b.vel.y = -JUMP; b.onGround = false; justJumped = true; }
-    if (!pad.jump && b.vel.y < -1.f) b.vel.y = -1.f;   // salto variable (provisional)
+    if (!pad.jump && b.vel.y < -1.f) b.vel.y = -1.f;   // salto variable: diseño propio (soltar = subida máx. 1 px/frame)
     if (pad.down && pad.jump && b.onGround) dropT = 14;  // abajo + salto: bajar de una plataforma
     if (dropT > 0) dropT -= f;
     bool drop = dropT > 0;

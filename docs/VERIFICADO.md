@@ -132,3 +132,9 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
   (antes 7,06), primer piso listo a los 4,6 s; frame máximo de 16,8–17,2 ms, 0 cortes.
 - **No verificado:** que 64 MiB de pool RAM basten al juego completo (se mide con `ResourceManager`); la causa exacta de la espera
   (el cerrojo de `malloc` es la hipótesis; el cambio de orden la evita).
+
+## Builds 056–060 y Live Area (18-12-2026, .48)
+- **Live Area**, VISTO: icono en la pantalla de inicio, fondo, botón de inicio (imagen nueva) y botón «Iniciar».
+- **ResourceManager**, VISTO 060: 621 imágenes en 3,0 s durante la partida, frame máx. 19,4 ms, 0 cortes de audio, 0 fallos;
+  liberar las 621 de golpe: 12,7 ms (frame de 30 ms; en el juego se hará entre actos).
+- **No verificado:** carga de sonidos con ResourceManager (solo imágenes por ahora); un acto completo con sus monstruos.

@@ -161,6 +161,16 @@ GfxTexture* createTexture(int w, int h, const void* rgba) {
     return t;
 }
 
+bool decodePng(const uint8_t* data, size_t size, int& w, int& h, std::vector<uint8_t>& rgba) {
+    png_image img; memset(&img, 0, sizeof img); img.version = PNG_IMAGE_VERSION;
+    if (!png_image_begin_read_from_memory(&img, data, size)) return false;
+    img.format = PNG_FORMAT_RGBA;
+    rgba.resize(PNG_IMAGE_SIZE(img));
+    if (!png_image_finish_read(&img, nullptr, rgba.data(), 0, nullptr)) { png_image_free(&img); return false; }
+    w = img.width; h = img.height;
+    return true;
+}
+
 GfxTexture* loadPng(const uint8_t* data, size_t size) {
     png_image img; memset(&img, 0, sizeof img); img.version = PNG_IMAGE_VERSION;
     if (!png_image_begin_read_from_memory(&img, data, size)) return nullptr;

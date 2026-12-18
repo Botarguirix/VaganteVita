@@ -122,8 +122,8 @@ bool Vra::read(const std::string& name, std::vector<uint8_t>& out) const {
     const VraEntry* e = find(name);
     if (!e) return false;
     out.resize(e->size);
-    sceIoLseek(fd_, e->off, SCE_SEEK_SET);
-    return sceIoRead(fd_, out.data(), e->size) == (int)e->size;
+    // pread: sin mover el puntero del archivo, así lo pueden usar a la vez el hilo principal y el de ResourceManager
+    return sceIoPread(fd_, out.data(), e->size, e->off) == (int)e->size;
 }
 
 bool Vra::readTail(const std::string& name, std::vector<uint8_t>& out) const {
