@@ -4,6 +4,26 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Hito 3, paso 3: monstruos por tabla y el goblin ataca desde attacks.json (builds 090–093)
+- **Lista de monstruos** generada desde tu copia (`work/monstruos/MONSTRUOS.md`, no se sube): 60 tipos con clase, campos,
+  sprites, paletas, ataques y sonidos.
+- **Tabla de monstruos** (`kMonsters` en `proto.cpp`): vida, caja, daño por contacto, velocidad y ataque por tipo, en vez de
+  valores sueltos en el código. Rata, limo y murciélago con sus valores documentados; el goblin, provisional.
+- **Goblin nuevo**, con sus 6 sprites:
+  - patrulla, persigue al jugador si lo ve a su altura, salta escalones;
+  - ataca con `goblin-stab` de `attacks.json`, por el mismo `Attack` y la misma prueba de polígono que el caballero.
+    El sprite y la forma de golpe salen del guion (5 fotogramas clave, 18 frames).
+  - El golpe del jugador interrumpe su ataque.
+- `cajas-*.cfg` ahora también: formas de golpe de los monstruos (azul; magenta cuando golpea), dos goblins junto al
+  jugador al empezar el piso, el jugador quieto 30 s y los goblins atacando sin pausa.
+- **Medido en la .48:**
+  - 090 (normal): 9 goblins en el piso; 3 ataques, 1 acierto de 1 de daño; 60 fps; lógica 0,04 ms.
+  - 092 (cajas): 65 ataques, 31 aciertos, daño 1–2.
+  - 093 (cajas, sin pausa): la forma de golpe coincide con la hoja del sprite; la punta avanza 5, 4 y 4 px, igual en
+    el dibujo que en los datos.
+- **Pendiente:** comparar en el PC la vida, la velocidad y el daño del goblin, y el desfase de 6 px del cuerpo durante el
+  ataque. Los atascos del piloto («sin camino») ya venían de antes (055–087).
+
 ## 18-12-2026 — Hito 3 empieza: motor propio, combate desde attacks.json (builds 088–089)
 - **Diseño** en [MOTOR](MOTOR.md): motor propio, sin traducir el original, sobre tus datos y las cifras documentadas.
   Lo que es interpretación propia queda marcado como provisional.

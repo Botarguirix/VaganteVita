@@ -196,3 +196,12 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Daño desde la forma de la espada**, VISTO (registro): golpes de 3 a 5 (la espada da 2–5; el 2 no ha salido aún).
 - **No verificado / provisional:** la duración del golpe y la escala del empuje frente al original; cómo suma el daño
   cuerpo a cuerpo del jugador; el golpe mirando a la izquierda solo se ha visto en una captura.
+
+## Builds 090–093: monstruos por tabla y ataque del goblin (18-12-2026, .48)
+- **Goblin en el juego**, VISTO (capturas 091–093): aparece, persigue al jugador y se pone a su lado; sprites de pie, de
+  andar y de ataque.
+- **Ataque `goblin-stab` desde attacks.json**, VISTO (registro 090: 3 ataques, 1 acierto; 092: 65 ataques, 31 aciertos,
+  daño 1–2) y (captura 093 ampliada) la forma de golpe sobre la hoja del sprite, en azul y en magenta al golpear.
+- **Rata, limo y murciélago** siguen igual con la tabla nueva, VISTO (registro 090: 12, 9 y 7 en el piso; 60 fps).
+- **No verificado / provisional:** vida, caja, velocidad y daño del goblin; su comportamiento; el desfase de 6 px del
+  cuerpo durante el ataque.

@@ -74,13 +74,25 @@ public:
     bool justJumped = false, justLanded = false, justSwung = false;
 };
 
-enum EnemyKind { Rat, Slime, Bat };
+// Monstruos: un tipo por clase del original (Entity::EntityType), con su ficha en una tabla (kMonsters, proto.cpp).
+enum EnemyKind { Rat, Slime, Bat, Goblin, NumKinds };
+struct MonsterDef {
+    const char* name;
+    int hp;                   // vida con healthScaleFactor 1
+    float hw, hh;             // media anchura y altura de la caja
+    int minDmg, maxDmg;       // daño por contacto (0: no hace daño al tocar)
+    float speed;
+    const char* attack;       // guion de attacks.json, o nullptr
+    bool provisional;         // valores propios, sin medir en el original
+};
+const MonsterDef& monsterDef(EnemyKind k);
 struct Enemy {
     EnemyKind kind;
     Body b;
     int hp = 2, dir = 1, lastHit = -1, minDmg = 1, maxDmg = 1;
-    float t = 0, hurtT = 0, deadT = -1, anim = 0;
-    bool awake = false;
+    float t = 0, hurtT = 0, deadT = -1, anim = 0, atkCool = 0;
+    bool awake = false, atkDone = false;
+    game::Attack atk;         // ataque en curso (attacks.json), por el mismo camino que el del jugador
 };
 
 // Piloto automático: busca un camino entre casillas donde se puede estar de pie (andar, saltar, caer) hasta la
@@ -116,6 +128,8 @@ public:
     unsigned enemiesAlive() const;
     int lastHitDamage = 0;   // daño del último golpe del jugador (registro)
     unsigned hitsDealt = 0, damageDealt = 0, dmgMinSeen = 999, dmgMaxSeen = 0;   // golpes del jugador (registro)
+    unsigned monsterSwings = 0, monsterHits = 0, monsterDmgMin = 999, monsterDmgMax = 0;   // ataques de monstruos (registro)
+    unsigned spawned[NumKinds] = {};                                                       // monstruos creados por tipo
     bool autoplay = false;
     void (*debugOverlay)() = nullptr;   // se llama justo antes de presentar el frame
     uint32_t fixedSeed = 0;   // mundo fijo (semilla-*.cfg): misma semilla en cada arranque y al reiniciar tras morir
@@ -140,6 +154,8 @@ private:
     std::vector<Enemy> enemies_;
     std::vector<std::vector<sf::Vector2f>> hitPolys_;     // formas de golpe del jugador en este frame (mundo)
     std::vector<const game::HitShape*> hitShapes_;
+    std::vector<std::vector<sf::Vector2f>> mPolys_;       // formas de golpe de un monstruo (temporal)
+    std::vector<const game::HitShape*> mShapes_;
     void drawHitboxes();
     sf::View view_{sf::FloatRect(0, 0, 480, 272)};
     sf::Font font_;
@@ -162,6 +178,7 @@ struct Assets {
     sf::Texture tiles[5];
     sf::Texture idle, walk, jump, fall, swing, slash, spikes, climb, exitDoor;
     sf::Texture ratRun, ratDead, slimeStand, slimeJump, bat;
+    sf::Texture gobStand, gobWalk, gobJump, gobAttack, gobHurt, gobDead;
     sf::Texture weapons;   // gfx/items/items-weapons.png (hoja de armas de attacks.json)
     void request();                  // las pide al ResourceManager (núcleo 2)
     bool bind(bool loadMissing);     // las enlaza si ya están; loadMissing: las que falten, a la antigua (hilo principal)

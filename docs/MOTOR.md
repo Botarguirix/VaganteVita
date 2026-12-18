@@ -43,6 +43,11 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
 2. ✅ (builds 088–089) `GameData` + `Attack` + polígono contra caja: el golpe del caballero con la espada sale de los
    datos. Verificado en la .48 con las formas de golpe dibujadas (`cajas-*.cfg`): la forma sigue la hoja en todas las
    posturas, y el daño es 3–5 (espada 2–5).
-3. Entidades: jugador, rata, limo y murciélago en una sola lista; golpes de monstruos (`goblin-stab`, etc.) por el mismo
-   camino.
+3. 🟡 (builds 090–093) Monstruos con ficha en una tabla por tipo (`kMonsters`: vida, caja, daño, velocidad, ataque) y
+   primer ataque de monstruo desde los datos: el goblin pincha con `goblin-stab` por el mismo `Attack` y la misma prueba
+   de polígono que el caballero. Falta: el jugador en la misma lista que los monstruos.
+   - **Goblin, provisional:** vida 10, caja 10×13, velocidad 0,9, daño 1 + el del guion (0–1). Comportamiento propio:
+     patrulla, persigue si ve al jugador a su altura (150 px), salta escalones y ataca a menos de 22 px.
+   - **Desfase a comparar en el PC:** el sprite del ataque (32 px) se ancla en su centro (`weilder-anchor-x` 0,5), y así la
+     hoja coincide con la forma de golpe, pero el cuerpo queda 6 px por detrás de la caja.
 4. Más armas y clases (pícaro, mago…), proyectiles y `palettes.json`.

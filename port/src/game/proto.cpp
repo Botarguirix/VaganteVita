@@ -31,7 +31,10 @@ static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
                        {&a.spikes, "gfx/traps/spikes.png"}, {&a.ratRun, "gfx/monster/rat/run.png"},
                        {&a.ratDead, "gfx/monster/rat/dead.png"}, {&a.slimeStand, "gfx/monster/slime/stand.png"},
                        {&a.slimeJump, "gfx/monster/slime/jump.png"}, {&a.bat, "gfx/monster/bat/bat.png"},
-                       {&a.weapons, "gfx/items/items-weapons.png"}});
+                       {&a.weapons, "gfx/items/items-weapons.png"},
+                       {&a.gobStand, "gfx/monster/goblin/goblin_stand.png"}, {&a.gobWalk, "gfx/monster/goblin/goblin_walk.png"},
+                       {&a.gobJump, "gfx/monster/goblin/goblin_jump.png"}, {&a.gobAttack, "gfx/monster/goblin/goblin_attack.png"},
+                       {&a.gobHurt, "gfx/monster/goblin/goblin_hurt.png"}, {&a.gobDead, "gfx/monster/goblin/goblin_dead.png"}});
     return v;
 }
 void Assets::request() {
@@ -689,9 +692,20 @@ static FloorMaker g_floorMaker;
 
 // ---------------- enemigos ----------------
 // Comportamientos propios y sencillos (provisional): la rata corre y se da la vuelta en paredes y bordes, el limo
-// salta hacia el jugador, el murciélago duerme colgado y vuela hacia el jugador al acercarse.
+// salta hacia el jugador, el murciélago duerme colgado y vuela hacia el jugador al acercarse, el goblin patrulla,
+// persigue al jugador si lo ve a su altura y lo pincha con «goblin-stab» de attacks.json.
+// Rata, limo y murciélago: vida, caja y daño del original (docs/VALORES_ORIGINALES.md). Goblin: provisional, sin medir.
+static const MonsterDef kMonsters[NumKinds] = {
+    {"rata", 5, 5, 5, 0, 0, 1.1f, nullptr, false},           // fauna: no hace daño
+    {"limo", 9, 5, 7, 3, 5, 1.2f, nullptr, false},
+    {"murciélago", 5, 4.5f, 10, 1, 6, 0.8f, nullptr, false},
+    {"goblin", 10, 5, 13, 0, 0, 0.9f, "goblin-stab", true},  // solo daña con su ataque
+};
+const MonsterDef& monsterDef(EnemyKind k) { return kMonsters[k]; }
+
 void Game::spawnEnemies(uint32_t seed) {
     enemies_.clear();
+    for (auto& n : spawned) n = 0;
     auto cells = level_.floorCells();
     int n = std::min<int>(48, cells.size() / 30);
     for (int i = 0; i < n * 4 && (int)enemies_.size() < n; i++) {
@@ -700,20 +714,19 @@ void Game::spawnEnemies(uint32_t seed) {
         sf::Vector2f d = p - level_.spawn();
         if (d.x * d.x + d.y * d.y < 160 * 160) continue;
         Enemy e;
-        int k = rnd(seed) % 3;
-        e.kind = (EnemyKind)k;
+        e.kind = (EnemyKind)(rnd(seed) % NumKinds);
+        const MonsterDef& md = monsterDef(e.kind);
         e.b.pos = p;
         e.dir = rnd(seed) & 1 ? 1 : -1;
-        // Vida, caja y daño del original (constructores e initializeStats, healthScaleFactor 1). La rata es fauna: no hace daño.
-        if (e.kind == Rat) { e.hp = 5; e.b.hw = 5; e.b.hh = 5; e.minDmg = 0; e.maxDmg = 0; }
-        if (e.kind == Slime) { e.hp = 9; e.b.hw = 5; e.b.hh = 7; e.minDmg = 3; e.maxDmg = 5; e.t = frand(seed) * 60; }
+        e.hp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh; e.minDmg = md.minDmg; e.maxDmg = md.maxDmg;
+        if (e.kind == Slime) e.t = frand(seed) * 60;
         if (e.kind == Bat) {
-            e.hp = 5; e.b.hw = 4.5f; e.b.hh = 10; e.minDmg = 1; e.maxDmg = 6;
             // colgar del techo más cercano encima
             int y = c.y;
             while (y > 0 && !level_.solid(c.x, y - 1)) y--;
             e.b.pos.y = y * TILE + 9.f;
         }
+        spawned[e.kind]++;
         enemies_.push_back(e);
     }
 }
@@ -784,6 +797,53 @@ void Game::stepEnemies(float f) {
             e.b.move(level_, f);
             break;
         }
+        case Goblin: {
+            // provisional (propio): ve al jugador si está cerca y a su altura; lo persigue y le pincha al tenerlo delante
+            const MonsterDef& md = monsterDef(e.kind);
+            bool sees = fabsf(d.x) < 150 && fabsf(d.y) < 28;
+            if (sees && !e.awake) e.awake = true;
+            if (e.atkCool > 0) e.atkCool -= f;
+            if (e.atk.running()) {
+                e.atk.step(f);
+                e.b.vel.x *= 0.6f;
+            } else if (e.hurtT <= 0) {
+                if (e.awake && sees) {
+                    e.dir = d.x < 0 ? -1 : 1;
+                    if (fabsf(d.x) < 22 && e.atkCool <= 0 && e.b.onGround) {
+                        const game::AttackScript* sc = game::gameData().attack(md.attack);
+                        if (sc) { e.atk.start(sc, nullptr, e.dir < 0); e.atkDone = false; e.atkCool = showHitboxes ? 0 : 50; monsterSwings++; }
+                        e.b.vel.x = 0;
+                    } else e.b.vel.x = fabsf(d.x) < 14 ? 0 : md.speed * e.dir;
+                } else {
+                    e.b.vel.x = 0.5f * md.speed * e.dir;   // patrulla
+                    int ahead = (int)floorf((e.b.pos.x + e.dir * (e.b.hw + 1)) / TILE), ty = (int)floorf((e.b.pos.y + 1) / TILE);
+                    if (e.b.onGround && !level_.solid(ahead, ty) && !level_.platform(ahead, ty)) e.dir = -e.dir;
+                }
+                if (e.b.hitWall && e.b.onGround) {
+                    if (e.awake && sees) e.b.vel.y = -3.2f; else e.dir = -e.dir;   // salta el escalón o se da la vuelta
+                }
+            }
+            e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f);
+            e.b.move(level_, f);
+            // su ataque contra el jugador: mismas formas de golpe (attacks.json) y misma prueba que el del jugador
+            if (e.atk.hitting() && !e.atkDone) {
+                e.atk.hitPolys(e.b.pos, mPolys_, mShapes_);
+                for (size_t k = 0; k < mPolys_.size(); k++)
+                    if (game::polyHitsBox(mPolys_[k], pb)) {
+                        const game::HitShape* h = mShapes_[k];
+                        // provisional: el guion da 0–1; falta saber cómo se combina con minDamage/maxDamage del goblin
+                        int dmg = 1 + h->dmgMin + (int)(rnd(dmgRng_) % (unsigned)(h->dmgMax - h->dmgMin + 1));
+                        e.atkDone = true;
+                        if (player_.hurtT <= 0) {
+                            monsterHits++; monsterDmgMin = std::min(monsterDmgMin, (unsigned)dmg); monsterDmgMax = std::max(monsterDmgMax, (unsigned)dmg);
+                        }
+                        hurtPlayer(dmg, e.b.pos.x);
+                        break;
+                    }
+            }
+            break;
+        }
+        default: break;
         }
         // golpe del jugador
         const game::HitShape* hit = nullptr;
@@ -797,6 +857,7 @@ void Game::stepEnemies(float f) {
             hitsDealt++; damageDealt += dmg; dmgMinSeen = std::min(dmgMinSeen, (unsigned)dmg); dmgMaxSeen = std::max(dmgMaxSeen, (unsigned)dmg);
             float kb = 2.2f * std::max(0.5f, hit->knockback);   // escala del empuje: provisional
             e.b.vel = sf::Vector2f(player_.facingLeft ? -kb : kb, e.kind == Bat ? -0.5f : -1.6f);
+            e.atk.stop(); e.awake = true;   // el golpe interrumpe su ataque
             if (e.hp <= 0) {
                 e.deadT = 0; kills++;
                 if (e.kind == Slime) die_.play(); else if (e.kind == Bat) batHurt_.play();
@@ -822,7 +883,15 @@ void Game::drawHitboxes() {
         line(a, b, c); line(b, d, c); line(d, e, c); line(e, a, c);
     };
     box(player_.b.box(), sf::Color(60, 255, 60));
-    for (auto& e : enemies_) if (e.deadT < 0) box(e.b.box(), sf::Color(60, 255, 60));
+    for (auto& e : enemies_) {
+        if (e.deadT >= 0) continue;
+        box(e.b.box(), sf::Color(60, 255, 60));
+        if (!e.atk.running()) continue;
+        e.atk.hitPolys(e.b.pos, polys, sh, true);
+        sf::Color mc = e.atk.hitting() ? sf::Color(255, 40, 255) : sf::Color(80, 200, 255);   // magenta = golpea
+        for (auto& p : polys)
+            for (size_t i = 0; i < p.size(); i++) line(p[i], p[(i + 1) % p.size()], mc);
+    }
     if (!va.empty()) window.draw(va.data(), va.size(), sf::Lines);
 }
 
@@ -845,6 +914,17 @@ void Game::drawEnemies() {
         case Bat:
             drawFrame(window, a.bat, 16, 16, e.awake ? (int)(e.anim / 4) % 4 : 0, e.b.pos + sf::Vector2f(0, 4), !flip, c);
             break;
+        case Goblin:
+            if (e.deadT >= 0) drawFrame(window, a.gobDead, 16, 17, 0, e.b.pos, flip, c);
+            else if (e.atk.running()) {
+                const game::AttackScript* sc = e.atk.script();   // el sprite del atacante sale del guion
+                drawFrame(window, a.gobAttack, sc->wielderW, sc->wielderH, e.atk.wielderFrame(), e.b.pos, flip, c);
+            } else if (e.hurtT > 0) drawFrame(window, a.gobHurt, 16, 17, 0, e.b.pos, flip, c);
+            else if (!e.b.onGround) drawFrame(window, a.gobJump, 16, 17, e.b.vel.y < 0 ? 1 : 2, e.b.pos, flip, c);
+            else if (fabsf(e.b.vel.x) > 0.05f) drawFrame(window, a.gobWalk, 16, 17, (int)(e.anim / 5) % 8, e.b.pos, flip, c);
+            else drawFrame(window, a.gobStand, 16, 17, 0, e.b.pos, flip, c);
+            break;
+        default: break;
         }
     }
 }
@@ -953,6 +1033,16 @@ void Game::newFloor() {
     bot.newFloor();
     player_.reset(level_.spawn());
     spawnEnemies(seed_ ^ (floor_ * 104729));
+    if (showHitboxes) {
+        // cajas: dos goblins junto al jugador, para ver su ataque (goblin-stab) en las capturas
+        for (float dx : {36.f, -44.f}) {
+            sf::Vector2f p = level_.spawn() + sf::Vector2f(dx, -2);
+            if (level_.solid((int)floorf(p.x / TILE), (int)floorf((p.y - 8) / TILE))) continue;
+            Enemy e; e.kind = Goblin; const MonsterDef& md = monsterDef(Goblin);
+            e.b.pos = p; e.dir = dx < 0 ? 1 : -1; e.hp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh; e.awake = true;
+            enemies_.push_back(e); spawned[Goblin]++;
+        }
+    }
     floorT_ = 0;
     uint64_t t1 = logNowUs();
     bot.plan(level_, level_.spawn(), level_.exit());
@@ -1017,6 +1107,7 @@ void Game::frame(float dt) {
         bool manual = pad.left || pad.right || pad.jump || pad.attack || pad.down;
         if (autoplay && !manual) pad = bot.drive(level_, player_, enemies_, f);
         if (autoplay && !manual && showHitboxes) pad.attack = !prevAttackTest_;   // cajas: golpe continuo, para verlo
+        if (autoplay && !manual && showHitboxes && floorT_ < 30) pad = Pad();       // cajas: quieto 30 s junto a los goblins
         prevAttackTest_ = pad.attack;
         player_.step(level_, pad, f);
         if (player_.justJumped) jump_.play();

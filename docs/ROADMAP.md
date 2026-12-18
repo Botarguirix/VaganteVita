@@ -53,7 +53,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 3. 🟡 **Motor propio** ([MOTOR](MOTOR.md)): no se traduce el código descompilado; usa tus datos en tiempo de ejecución
    (`rooms.json`, `attacks.json`, `palettes.json`) y las cifras documentadas.
    ✅ 088–089: combate desde `attacks.json` (el golpe del caballero con la espada: postura, sprite, formas de golpe y daño).
-   Siguiente: entidades en una lista única (jugador, rata, limo, murciélago) y ataques de monstruos por el mismo camino.
+   ✅ 090–093: monstruos por tabla (`kMonsters`) y el goblin ataca con `goblin-stab` por el mismo camino.
+   Siguiente: el jugador en la misma lista; más monstruos del acto 1 (acechador, bombardero, mimo) y `palettes.json`.
 4. `Config` e `Input` sobre el lector de `.ini`.
 5. `Client` sin red, Steam ni ImGui → **título y `MainMenu` originales**.
 
@@ -89,5 +90,5 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
   Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Hito 3, paso 3: entidades (jugador y monstruos en una lista) y ataques de monstruos desde `attacks.json`.
+1. Hito 3: más monstruos del acto 1 y sus variantes de color (`palettes.json`); el jugador en la lista de entidades.
 2. Comparar en el PC la duración del golpe y el empuje (lo provisional de [MOTOR](MOTOR.md)).
