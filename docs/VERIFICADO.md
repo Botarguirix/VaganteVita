@@ -188,3 +188,11 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Relojes al máximo**, VISTO 086–087: el registro confirma CPU 444, GPU 222, bus 222 y xbar 166 MHz. Música del título a
   los 2,07 s.
 - **No verificado:** batería y temperatura en partidas largas con los relojes al máximo.
+
+## Builds 088–089: hito 3, combate desde attacks.json (18-12-2026, .48)
+- **attacks.json leído en la consola**, VISTO (registro): 31 guiones y 48 armas en 102 ms, en el núcleo 1.
+- **Golpe `player-swing` con la espada**, VISTO (capturas partida_089 f3, f2 y f6, ampliadas): la espada sale en la mano en
+  varias posturas del golpe (echada atrás y en diagonal hacia delante), y la forma de golpe sigue la hoja.
+- **Daño desde la forma de la espada**, VISTO (registro): golpes de 3 a 5 (la espada da 2–5; el 2 no ha salido aún).
+- **No verificado / provisional:** la duración del golpe y la escala del empuje frente al original; cómo suma el daño
+  cuerpo a cuerpo del jugador; el golpe mirando a la izquierda solo se ha visto en una captura.

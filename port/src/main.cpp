@@ -179,6 +179,7 @@ int main() {
                 if (atof(buf) > 0) pumpMs = atof(buf);
                 LOGI("subida a la GPU: %.1f ms por frame por %s", pumpMs, de.d_name);
             }
+            else if (!strncmp(de.d_name, "cajas-", 6)) { game.showHitboxes = true; LOGI("formas de golpe visibles por %s", de.d_name); }
             else if (!strncmp(de.d_name, "acto-", 5)) { resTest = actTest = true; LOGI("prueba de acto completo activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recursos-", 9)) { resTest = true; LOGI("prueba de ResourceManager activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "prueba-texturas-", 16)) { texTest = true; LOGI("prueba de texturas activada por %s", de.d_name); }
@@ -332,6 +333,9 @@ int main() {
                  "audio %.2f ms núcleo %d, cortes %u, efectos %u/%u sonados [%s]", fps, worst / 1e3, lg, maxLogic, dr, gfx::drawCalls(),
                  gfx::vertices(), mix, audio::mixCore(), audio::underruns(), audio::sfxDone(), audio::sfxPlayed(), bound);
             LOGI("jugador: piso %u, x %.0f y %.0f, %s, vida %d | superados %u, bajas %u, muertes %u, golpes %u, enemigos vivos %u | piloto: camino %u, replanes %u, atascos %u, sin camino %u, desvíos %u", game.floorNum(), game.playerPos().x, game.playerPos().y, game.playerOnGround() ? "suelo" : "aire", game.playerHp(), game.floorsCleared, game.kills, game.deaths, game.hitsTaken, game.enemiesAlive(), (unsigned)game.bot.pathLen(), game.bot.replans, game.bot.stuck, game.bot.noPath, game.bot.offPath);
+            if (game.hitsDealt)
+                LOGI("golpes del jugador (attacks.json): %u, daño %u–%u, medio %.1f", game.hitsDealt, game.dmgMinSeen,
+                     game.dmgMaxSeen, (float)game.damageDealt / game.hitsDealt);
             acc = worst = 0; frames = 0; sumLogic = sumDraw = maxLogic = 0;
             static unsigned windows = 0;
             if (++windows % 12 == 0) gfx::logPools("en juego");   // cada minuto

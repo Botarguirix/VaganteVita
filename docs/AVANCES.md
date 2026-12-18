@@ -4,6 +4,29 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Hito 3 empieza: motor propio, combate desde attacks.json (builds 088–089)
+- **Diseño** en [MOTOR](MOTOR.md): motor propio, sin traducir el original, sobre tus datos y las cifras documentadas.
+  Lo que es interpretación propia queda marcado como provisional.
+- **Tablas del juego encontradas** al final de `data.vra`, además de `rooms.json`:
+  - `attacks.json`: 31 guiones de ataque con fotogramas clave (duración, postura del arma, fotograma del sprite, si golpea,
+    carga, formas de golpe) y 48 armas (sprite, ancla, duración, polígonos con daño, empuje y aturdimiento);
+  - `palettes.json`: 50 grupos de paletas de los monstruos (variantes de color).
+- **`game/combat.*`** (código propio):
+  - `GameData` lee `attacks.json` en el núcleo 1 mientras se ve el título (102 ms);
+  - `Attack` reproduce un guion con un arma (postura interpolada, formas de golpe en el mundo);
+  - prueba de polígono contra caja por ejes separadores.
+- **El golpe del caballero** ya es `player-swing` con la espada (`sword`):
+  - el sprite del caballero sigue los fotogramas del guion;
+  - la espada se dibuja desde `items-weapons.png`, girada en la mano;
+  - el daño sale de la forma de golpe de la espada (2–5).
+  - Duración provisional: `per-frame-duration` × `weapon-duration-factor`, unos 31 frames.
+- `cajas-*.cfg` / `CAJAS=1`: dibuja las formas de golpe (amarillo; rojo cuando golpea) y las cajas de los cuerpos; el piloto
+  golpea sin parar.
+- **Problema de compilación resuelto:** `vita-elf-create` se cerraba (0xC0000374) con ciertas disposiciones del ejecutable,
+  no por un código concreto. Con `-ffunction-sections -fdata-sections -Wl,--gc-sections` desaparece, y el ejecutable
+  ocupa 56 KB menos.
+- **Medido en la .48:** daño 3–5 en los golpes del piloto; 60 fps; lógica 0,02–0,08 ms por frame con la CPU a 444 MHz.
+
 ## 18-12-2026 — Caché de sonidos, subida de 3 ms y relojes al máximo (builds 080–087)
 - **Caché de sonidos** por grupo en `ux0:data/vagante/cache/snd/<grupo>.vsn`. Siempre activa, sin pérdida, y se rehace sola
   si cambia `data.vra`. Formato propio:

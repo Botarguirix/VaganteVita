@@ -30,7 +30,8 @@ static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
                        {&a.swing, "gfx/classes/knight/1/swing.png"}, {&a.slash, "gfx/fx/slash.png"},
                        {&a.spikes, "gfx/traps/spikes.png"}, {&a.ratRun, "gfx/monster/rat/run.png"},
                        {&a.ratDead, "gfx/monster/rat/dead.png"}, {&a.slimeStand, "gfx/monster/slime/stand.png"},
-                       {&a.slimeJump, "gfx/monster/slime/jump.png"}, {&a.bat, "gfx/monster/bat/bat.png"}});
+                       {&a.slimeJump, "gfx/monster/slime/jump.png"}, {&a.bat, "gfx/monster/bat/bat.png"},
+                       {&a.weapons, "gfx/items/items-weapons.png"}});
     return v;
 }
 void Assets::request() {
@@ -98,12 +99,18 @@ static bool loadRooms() {
 }
 
 static volatile int g_roomsState = 0;   // 0 sin empezar, 1 cargando, 2 listo
-static int roomsThread(SceSize, void*) { loadRooms(); g_roomsState = 2; return sceKernelExitDeleteThread(0); }
+// rooms.json y attacks.json, en el núcleo 1 mientras se ve el título
+static int roomsThread(SceSize, void*) {
+    loadRooms();
+    if (g_vra) game::gameData().load(*g_vra);
+    g_roomsState = 2;
+    return sceKernelExitDeleteThread(0);
+}
 void startRoomsLoad() {
     if (g_roomsState) return;
     g_roomsState = 1;
     SceUID th = sceKernelCreateThread("vg_rooms", roomsThread, 0x10000100, 256 * 1024, 0, 0x20000 /* núcleo 1 */, nullptr);
-    if (th < 0 || sceKernelStartThread(th, 0, nullptr) < 0) { loadRooms(); g_roomsState = 2; }
+    if (th < 0 || sceKernelStartThread(th, 0, nullptr) < 0) { loadRooms(); if (g_vra) game::gameData().load(*g_vra); g_roomsState = 2; }
 }
 bool roomsReady() { return g_roomsState == 2; }
 
@@ -374,9 +381,14 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
     if (dropT > 0) dropT -= f;
     bool drop = dropT > 0;
     jumpHeld = pad.jump;
-    if (pad.attack && !attackHeld && attackT < 0) { attackT = 0; attackId++; justSwung = true; }
+    // Golpe: guion "player-swing" con la espada, de attacks.json (motor propio, hito 3). attackT = frames desde el inicio.
+    if (pad.attack && !attackHeld && attackT < 0) {
+        const game::AttackScript* swingScript = game::gameData().attack("player-swing");
+        const game::WeaponDef* sword = game::gameData().weapon("sword");
+        if (swingScript) { atk.start(swingScript, sword, facingLeft); attackT = 0; attackId++; justSwung = true; }
+    }
     attackHeld = pad.attack;
-    if (attackT >= 0) { attackT += f; if (attackT >= 20) attackT = -1; }
+    if (atk.running()) { atk.step(f); attackT = atk.running() ? atk.time() : -1; }
     // Escaleras (tesela 3): arriba/abajo para agarrarse; sin gravedad mientras se sube; salto para soltarse.
     int lx = (int)floorf(b.pos.x / TILE), lyFeet = (int)floorf((b.pos.y - 1) / TILE), lyBelow = (int)floorf((b.pos.y + 1) / TILE);
     bool onLadder = lv.ladder(lx, lyFeet) || lv.ladder(lx, (int)floorf((b.pos.y - 8) / TILE));
@@ -398,9 +410,6 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
     idleT += f;
 }
 
-sf::FloatRect Player::attackBox() const {
-    return facingLeft ? sf::FloatRect(b.pos.x - 22, b.pos.y - 18, 20, 16) : sf::FloatRect(b.pos.x + 2, b.pos.y - 18, 20, 16);
-}
 
 static void drawFrame(sf::RenderTarget& rt, const sf::Texture& tex, int fw, int fh, int frame, sf::Vector2f at, bool flip,
                       sf::Color c = sf::Color::White, float ox = -1, float oy = -1) {
@@ -417,13 +426,21 @@ static void drawFrame(sf::RenderTarget& rt, const sf::Texture& tex, int fw, int 
 void Player::draw(sf::RenderTarget& rt) const {
     Assets& a = assets();
     if (hurtT > 0 && ((int)hurtT / 3) % 2) return;   // parpadeo de invulnerabilidad
-    if (attackT >= 0) {
-        int fr = std::min(9, (int)(attackT / 2));
-        drawFrame(rt, a.swing, 24, 24, fr, b.pos, facingLeft);
-        if (attacking()) {
-            int sf_ = std::min(5, (int)((attackT - 3) / 2));
-            sf::Vector2f at = b.pos + sf::Vector2f(facingLeft ? -12.f : 12.f, -2.f);
-            drawFrame(rt, a.slash, 32, 32, sf_, at, facingLeft, sf::Color(255, 255, 255, 200));
+    if (atk.running()) {
+        // quien ataca: fotograma del guion; el arma: su sprite de la hoja, girado en la empuñadura
+        const game::AttackScript* sc = atk.script();
+        drawFrame(rt, a.swing, sc->wielderW, sc->wielderH, atk.wielderFrame(), b.pos, facingLeft);
+        if (const game::WeaponDef* w = atk.weapon()) {
+            sf::Vector2f grip; float deg; bool flip;
+            atk.weaponPose(b.pos, grip, deg, flip);
+            int cols = std::max(1, (int)a.weapons.getSize().x / w->w);
+            sf::Sprite ws(a.weapons, sf::IntRect((w->frame % cols) * w->w, (w->frame / cols) * w->h, w->w, w->h));
+            ws.setOrigin(w->anchorX * w->w, w->anchorY * w->h);
+            ws.setPosition(grip.x, grip.y + 1);
+            float d0 = flip ? 180.f - deg : deg;   // giro sin reflejar
+            ws.setRotation(flip ? -d0 : d0);
+            if (flip) ws.setScale(-1, 1);
+            rt.draw(ws);
         }
         return;
     }
@@ -722,6 +739,7 @@ void Game::hurtPlayer(int dmg, float fromX) {
 
 void Game::stepEnemies(float f) {
     const sf::FloatRect pb = player_.b.box();
+    player_.atk.hitPolys(player_.b.pos, hitPolys_, hitShapes_);
     for (auto& e : enemies_) {
         if (fabsf(e.b.pos.x - player_.b.pos.x) > 400 || fabsf(e.b.pos.y - player_.b.pos.y) > 260) continue;  // fuera de la zona activa
         if (e.hurtT > 0) e.hurtT -= f;
@@ -768,9 +786,17 @@ void Game::stepEnemies(float f) {
         }
         }
         // golpe del jugador
-        if (player_.attacking() && e.lastHit != player_.attackId && player_.attackBox().intersects(e.b.box())) {
-            e.lastHit = player_.attackId; e.hp -= player_.meleeDamage; e.hurtT = 18; hitE_.play();
-            e.b.vel = sf::Vector2f(player_.facingLeft ? -2.2f : 2.2f, e.kind == Bat ? -0.5f : -1.6f);
+        const game::HitShape* hit = nullptr;
+        if (player_.attacking() && e.lastHit != player_.attackId)
+            for (size_t k = 0; k < hitPolys_.size() && !hit; k++)
+                if (game::polyHitsBox(hitPolys_[k], e.b.box())) hit = hitShapes_[k];
+        if (hit) {
+            // daño de la forma que toca (attacks.json); provisional: falta sumar el daño cuerpo a cuerpo del jugador
+            int dmg = hit->dmgMin + (int)(rnd(dmgRng_) % (unsigned)(hit->dmgMax - hit->dmgMin + 1));
+            e.lastHit = player_.attackId; e.hp -= dmg; e.hurtT = 18; hitE_.play(); lastHitDamage = dmg;
+            hitsDealt++; damageDealt += dmg; dmgMinSeen = std::min(dmgMinSeen, (unsigned)dmg); dmgMaxSeen = std::max(dmgMaxSeen, (unsigned)dmg);
+            float kb = 2.2f * std::max(0.5f, hit->knockback);   // escala del empuje: provisional
+            e.b.vel = sf::Vector2f(player_.facingLeft ? -kb : kb, e.kind == Bat ? -0.5f : -1.6f);
             if (e.hp <= 0) {
                 e.deadT = 0; kills++;
                 if (e.kind == Slime) die_.play(); else if (e.kind == Bat) batHurt_.play();
@@ -780,6 +806,24 @@ void Game::stepEnemies(float f) {
         if (e.deadT < 0 && e.hurtT <= 0 && e.maxDmg > 0 && pb.intersects(e.b.box()))
             hurtPlayer(e.minDmg + (int)(rnd(dmgRng_) % (unsigned)(e.maxDmg - e.minDmg + 1)), e.b.pos.x);
     }
+}
+
+// Depuración (cajas-*.cfg): formas de golpe del arma en rojo, cajas de los cuerpos en verde.
+void Game::drawHitboxes() {
+    std::vector<std::vector<sf::Vector2f>> polys; std::vector<const game::HitShape*> sh;
+    player_.atk.hitPolys(player_.b.pos, polys, sh, true);
+    sf::Color pc = player_.atk.hitting() ? sf::Color(255, 40, 40) : sf::Color(255, 230, 40);   // rojo = golpea
+    std::vector<sf::Vertex> va;
+    auto line = [&](sf::Vector2f a, sf::Vector2f b, sf::Color c) { va.push_back(sf::Vertex(a, c)); va.push_back(sf::Vertex(b, c)); };
+    for (auto& p : polys)
+        for (size_t i = 0; i < p.size(); i++) line(p[i], p[(i + 1) % p.size()], pc);
+    auto box = [&](sf::FloatRect r, sf::Color c) {
+        sf::Vector2f a(r.left, r.top), b(r.left + r.width, r.top), d(r.left + r.width, r.top + r.height), e(r.left, r.top + r.height);
+        line(a, b, c); line(b, d, c); line(d, e, c); line(e, a, c);
+    };
+    box(player_.b.box(), sf::Color(60, 255, 60));
+    for (auto& e : enemies_) if (e.deadT < 0) box(e.b.box(), sf::Color(60, 255, 60));
+    if (!va.empty()) window.draw(va.data(), va.size(), sf::Lines);
 }
 
 void Game::drawEnemies() {
@@ -972,6 +1016,8 @@ void Game::frame(float dt) {
         pad.jump = x; pad.attack = sf::Joystick::isButtonPressed(0, attackButton);   // config.ini [mando] atacar
         bool manual = pad.left || pad.right || pad.jump || pad.attack || pad.down;
         if (autoplay && !manual) pad = bot.drive(level_, player_, enemies_, f);
+        if (autoplay && !manual && showHitboxes) pad.attack = !prevAttackTest_;   // cajas: golpe continuo, para verlo
+        prevAttackTest_ = pad.attack;
         player_.step(level_, pad, f);
         if (player_.justJumped) jump_.play();
         if (player_.justLanded) land_.play();
@@ -1041,6 +1087,7 @@ void Game::frame(float dt) {
         drawFrame(window, assets().exitDoor, 16, 16, (int)(floorT_ * 8) % 2, level_.exit(), false);
         drawEnemies();
         player_.draw(window);
+        if (showHitboxes) drawHitboxes();
         level_.drawWater(window, vr, floorT_);
         level_.drawLayers(window, vr, 4, 4);
         window.setView(ui);

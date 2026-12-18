@@ -13,10 +13,13 @@ set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -d ATTRIBUTE2=12")  # memoria exte
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
 set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
-add_compile_options(-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -ffast-math -Wall)
+add_compile_options(-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -ffast-math -Wall -ffunction-sections -fdata-sections)
+# Quitar el código sin uso: ejecutable más pequeño. Además, vita-elf-create (vitasdk) se cerraba con 0xC0000374 con
+# ciertas disposiciones del ejecutable (18-12-2026, al añadir combat.cpp); con esto no ocurre.
+add_link_options(-Wl,--gc-sections)
 
 add_executable(vagante src/main.cpp src/vra.cpp src/log.cpp src/audio.cpp src/gfx.cpp src/ini.cpp
-  src/resources.cpp src/dxt.cpp src/sf/Graphics.cpp src/sf/Text.cpp src/sf/Audio.cpp src/sf/Window.cpp src/game/proto.cpp src/stb_vorbis_impl.c)
+  src/resources.cpp src/dxt.cpp src/sf/Graphics.cpp src/sf/Text.cpp src/sf/Audio.cpp src/sf/Window.cpp src/game/proto.cpp src/game/combat.cpp src/stb_vorbis_impl.c)
 # vitaGL con el compilador de shaders bajo demanda (tools/vitagl/compilar.sh: parche y script); si no está, la del sistema.
 set(VGL_LOCAL ${CMAKE_SOURCE_DIR}/../work/vitagl/libvitaGL.a)
 if(EXISTS ${VGL_LOCAL})

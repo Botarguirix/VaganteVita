@@ -6,6 +6,7 @@
 #include "../sf/Text.hpp"
 #include "../sf/Audio.hpp"
 #include "../sf/Window.hpp"
+#include "combat.h"
 #include <cstdint>
 #include <vector>
 
@@ -63,8 +64,8 @@ public:
     void reset(sf::Vector2f p);
     void step(const Level& lv, const Pad& pad, float frames);
     void draw(sf::RenderTarget& t) const;
-    sf::FloatRect attackBox() const;
-    bool attacking() const { return attackT >= 3 && attackT < 14; }
+    bool attacking() const { return atk.hitting(); }   // el tramo actual del guion golpea (attacks.json)
+    game::Attack atk;                                   // golpe en curso: player-swing + espada, de attacks.json
     Body b;
     bool facingLeft = false, jumpHeld = false, attackHeld = false, climbing = false;
     float animT = 0, idleT = 0, attackT = -1, hurtT = 0, dropT = 0;
@@ -113,9 +114,12 @@ public:
     unsigned floorNum() const { return floor_; }
     unsigned kills = 0, deaths = 0, floorsCleared = 0, hitsTaken = 0, floorsRejected = 0;
     unsigned enemiesAlive() const;
+    int lastHitDamage = 0;   // daño del último golpe del jugador (registro)
+    unsigned hitsDealt = 0, damageDealt = 0, dmgMinSeen = 999, dmgMaxSeen = 0;   // golpes del jugador (registro)
     bool autoplay = false;
     void (*debugOverlay)() = nullptr;   // se llama justo antes de presentar el frame
     uint32_t fixedSeed = 0;   // mundo fijo (semilla-*.cfg): misma semilla en cada arranque y al reiniciar tras morir
+    bool showHitboxes = false;            // cajas-*.cfg: dibuja las formas de golpe y las cajas de los cuerpos
     bool showMinimap = true;              // config.ini [video] minimapa
     int jumpButton = 0, attackButton = 2;  // config.ini [mando]: índices de botón (cruz 0, círculo 1, cuadrado 2…)
     float tourSecs = 0;   // modo recorrido (recorrido-*.cfg): segundos por piso antes de teletransportar a la salida
@@ -134,6 +138,9 @@ private:
     Level level_;
     Player player_;
     std::vector<Enemy> enemies_;
+    std::vector<std::vector<sf::Vector2f>> hitPolys_;     // formas de golpe del jugador en este frame (mundo)
+    std::vector<const game::HitShape*> hitShapes_;
+    void drawHitboxes();
     sf::View view_{sf::FloatRect(0, 0, 480, 272)};
     sf::Font font_;
     sf::Text text_;
@@ -143,6 +150,7 @@ private:
     sf::Sound jump_, land_, confirm_, swing_, hitE_, hurt_, die_, batHurt_;
     uint32_t seed_ = 1, restartSeed_ = 1, dmgRng_ = 0x9e3779b9;
     unsigned floor_ = 0;
+    bool prevAttackTest_ = false;
     bool prevX_ = false, prevStart_ = false, prevSelect_ = false;
     float titleT_ = 0, deadT_ = 0, floorT_ = 0;
     bool resReady_ = false;   // texturas y sonidos del prototipo ya enlazados desde el ResourceManager
@@ -154,6 +162,7 @@ struct Assets {
     sf::Texture tiles[5];
     sf::Texture idle, walk, jump, fall, swing, slash, spikes, climb, exitDoor;
     sf::Texture ratRun, ratDead, slimeStand, slimeJump, bat;
+    sf::Texture weapons;   // gfx/items/items-weapons.png (hoja de armas de attacks.json)
     void request();                  // las pide al ResourceManager (núcleo 2)
     bool bind(bool loadMissing);     // las enlaza si ya están; loadMissing: las que falten, a la antigua (hilo principal)
 };

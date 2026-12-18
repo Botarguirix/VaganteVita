@@ -1,0 +1,48 @@
+# Motor propio de VaganteVita (hito 3)
+
+Fecha: 18-12-2026. El motor es **código propio**: no se traduce el código descompilado del original. Se apoya en tres
+fuentes:
+1. **Los datos del usuario, leídos en la consola**: `data.vra` (imágenes, sonidos), `rooms.json` (salas), `attacks.json`
+   (guiones de ataque y armas) y `palettes.json` (variantes de color de los monstruos).
+2. **Las cifras ya documentadas** en [VALORES_ORIGINALES](VALORES_ORIGINALES.md) (atributos, vida, física).
+3. **Lo que se ve en el juego original** al jugarlo en el PC: tiempos, comportamientos, comparación de capturas.
+
+Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta compararlo con el original en el PC.
+
+## Datos del juego que mueven el motor
+| Tabla (final de data.vra) | Contenido | Uso en el motor |
+|---|---|---|
+| `rooms.json` | salas por acto (10×8 teselas, 6 valores por tesela), tamaños de acto | generador de pisos (ya en uso) |
+| `attacks.json` → `attack-scripts` (31) | guiones de ataque: sprite de quien ataca, y fotogramas clave (duración, origen y giro del arma, fotograma del sprite, si golpea, carga, formas de golpe) | `Attack`: anima el ataque y da las formas de golpe de cada momento |
+| `attacks.json` → `weapon-properties` (48) | armas: sprite en su hoja, ancla, `per-frame-duration`, formas de golpe (polígonos) con daño, empuje y aturdimiento, datos de proyectil | `WeaponDef` |
+| `palettes.json` (50 grupos) | para cada monstruo: texturas y paletas de color (variantes) | variantes de color (más adelante) |
+
+## Piezas
+- **`GameData`**: lee y guarda las tablas una vez, al arrancar, en el núcleo 1 (como `rooms.json`).
+- **`Attack`**: reproduce un guion de ataque con un arma. Lleva el tiempo, indica el fotograma clave actual, interpola la
+  posición y el giro del arma, y da en coordenadas del mundo los polígonos de golpe activos.
+  - Convención: origen en los pies de quien ataca (ancla 0,5 / 1); y negativa hacia arriba; mirando a la izquierda se
+    refleja en x.
+- **Colisiones**: los cuerpos contra las teselas ya están (`Body::move`). Los golpes se comprueban como **polígono contra
+  caja** con ejes separadores (SAT). Más adelante habrá una rejilla espacial para entidades contra entidades.
+- **Entidades** (siguiente paso): una lista única con cuerpo, vida, bando, ataques y comportamiento. Jugador, monstruos y
+  proyectiles comparten el mismo bucle de lógica a 60 Hz.
+- **Comportamientos** de los monstruos: diseño propio con los valores documentados, comparado a ojo con el original.
+
+## Interpretaciones provisionales (a comparar con el original)
+- **Duración de cada fotograma clave:** `per-frame-duration` del arma × `weapon-duration-factor`, redondeado, mínimo 1
+  frame. Por ejemplo, la espada (7) hace el golpe completo en ~31 frames y el hacha (9) en ~40. El campo `frames` (3 en
+  todos los de `player-swing`) queda sin uso por ahora.
+- **Daño de un golpe:** al azar entre `damage-min` y `damage-max` de la forma que toca. Pendiente: cómo se suma el daño
+  cuerpo a cuerpo del jugador (STR·0,5 + DEX·0,25 + 1).
+- **Empuje y aturdimiento:** `knockback` y `stun-duration` de la forma; la escala está por calibrar.
+- **Interpolación** lineal entre fotogramas clave.
+
+## Orden de trabajo
+1. ✅ Este documento.
+2. ✅ (builds 088–089) `GameData` + `Attack` + polígono contra caja: el golpe del caballero con la espada sale de los
+   datos. Verificado en la .48 con las formas de golpe dibujadas (`cajas-*.cfg`): la forma sigue la hoja en todas las
+   posturas, y el daño es 3–5 (espada 2–5).
+3. Entidades: jugador, rata, limo y murciélago en una sola lista; golpes de monstruos (`goblin-stab`, etc.) por el mismo
+   camino.
+4. Más armas y clases (pícaro, mago…), proyectiles y `palettes.json`.

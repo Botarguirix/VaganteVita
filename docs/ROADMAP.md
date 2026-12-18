@@ -50,8 +50,10 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
    pool RAM de 64 MiB basta.
    ✅ 073–079: liberar por partes (frame máx. 17,6 ms en vez de 62) y 0 cortes de audio (la música se ceba antes de sonar).
    ✅ 080–087: caché de sonidos sin pérdida, subida de 3 ms por frame y relojes al máximo: **acto 1 entero en 2,74 s**.
-3. ⏸ `GameEngine`, entidades y colisiones: **pendiente de decidir el enfoque**. No se traducirá el código descompilado del
-   juego; la opción es un motor propio que use tus datos en tiempo de ejecución y las cifras ya documentadas.
+3. 🟡 **Motor propio** ([MOTOR](MOTOR.md)): no se traduce el código descompilado; usa tus datos en tiempo de ejecución
+   (`rooms.json`, `attacks.json`, `palettes.json`) y las cifras documentadas.
+   ✅ 088–089: combate desde `attacks.json` (el golpe del caballero con la espada: postura, sprite, formas de golpe y daño).
+   Siguiente: entidades en una lista única (jugador, rata, limo, murciélago) y ataques de monstruos por el mismo camino.
 4. `Config` e `Input` sobre el lector de `.ini`.
 5. `Client` sin red, Steam ni ImGui → **título y `MainMenu` originales**.
 
@@ -83,8 +85,9 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - `piloto-*.cfg`: piloto automático. `recorrido-*.cfg`: teletransporte a la salida cada N segundos (Select a mano). `semilla-*.cfg`: mundo fijo.
   `dxt-*.cfg`: texturas en DXT5. `recursos-*.cfg`: prueba de carga de grupos del ResourceManager. `acto-*.cfg`: carga
   del acto 1 completo.
-  `subida-*.cfg`: ms de subida a la GPU por frame.
+  `subida-*.cfg`: ms de subida a la GPU por frame. `cajas-*.cfg`: formas de golpe y cajas visibles (golpe continuo).
   Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Hito 3: motor propio (lógica que concuerde con el original), sobre el `ResourceManager` ya medido.
+1. Hito 3, paso 3: entidades (jugador y monstruos en una lista) y ataques de monstruos desde `attacks.json`.
+2. Comparar en el PC la duración del golpe y el empuje (lo provisional de [MOTOR](MOTOR.md)).
