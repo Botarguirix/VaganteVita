@@ -2,7 +2,8 @@
 // - Un hilo en el núcleo 2 (prioridad baja, por debajo del descodificador AAC) lee y descodifica los PNG a RGBA.
 // - El hilo principal sube a la GPU lo ya descodificado con un presupuesto de tiempo por frame (pump), para no
 //   pasar de 16,7 ms mientras se carga.
-// - Los grupos se piden por prefijo de ruta (p. ej. "gfx/enemy/act1/") y se pueden liberar enteros.
+// - Los grupos se piden por prefijo de ruta (p. ej. "gfx/enemy/act1/") y se pueden liberar enteros. Imágenes .png y
+//   sonidos .wav; con el modo DXT5, caché comprimida por grupo en ux0.
 #pragma once
 #include <cstdint>
 #include <string>
@@ -10,14 +11,17 @@
 #include <vector>
 
 struct GfxTexture;
+struct SoundBuffer;
 class Vra;
 
 namespace res {
 
 struct Stats {
     unsigned queued = 0, decoded = 0, uploaded = 0, failed = 0;
-    double requestMs = 0, readMs = 0, decodeMs = 0, uploadMs = 0, maxUploadFrameMs = 0;
-    size_t bytesRgba = 0;
+    unsigned sounds = 0, dxtImages = 0, cacheHits = 0, cacheWrites = 0;
+    double requestMs = 0, readMs = 0, decodeMs = 0, compressMs = 0, uploadMs = 0, maxUploadFrameMs = 0;
+    double soundMs = 0, cacheMs = 0, cacheWriteMs = 0;
+    size_t bytesRgba = 0, soundBytes = 0, cacheBytes = 0;
 };
 
 bool init(Vra* vra);
@@ -29,6 +33,11 @@ void pump(double budgetMs);
 // true si no queda nada pendiente (ni en cola ni por subir)
 bool idle();
 GfxTexture* get(const std::string& name);   // nullptr si aún no está
+GfxTexture* firstWithPrefix(const std::string& prefix);   // para pruebas
+const ::SoundBuffer* sound(const std::string& name);   // .wav ya en PCM, para audio::play
+// Modo DXT5: las imágenes de cada grupo se comprimen una vez (núcleo 2) y se guardan en ux0:data/vagante/cache/dxt/
+void setDxt(bool on);
+bool dxtMode();
 unsigned release(const std::string& prefix); // borra de la GPU las del prefijo; devuelve cuántas
 const Stats& stats();
 void resetStats();

@@ -184,9 +184,12 @@ int main() {
     res::init(&vra);
     // Prueba de ResourceManager (recursos-*.cfg): a los 5 s de partida pide lo que usaría el juego al entrar en un acto
     // (clase, interfaz, objetos, efectos, decorados) y lo carga mientras se juega; registra tiempos, frames y VRAM.
-    static const char* kResGroups[] = {"gfx/classes/knight/", "gfx/gui/", "gfx/items/", "gfx/fx/", "gfx/doodads/"};
+    static const char* kResGroups[] = {"gfx/classes/knight/", "gfx/gui/", "gfx/items/", "gfx/fx/", "gfx/doodads/",
+                                       "sfx/player/", "sfx/menu/", "sfx/enemy/act1/"};
+    res::setDxt(gfx::dxt());   // [video] dxt = 1 → caché DXT5 por grupo en ux0
     int resPhase = 0;
-    bool resPools = false;               // 0 esperando, 1 cargando, 2 hecho
+    bool resPools = false;
+    uint64_t resShowUntil = 0;               // 0 esperando, 1 cargando, 2 hecho
     uint64_t resT0 = 0, resStart = logNowUs() + 5000000, resWorstUs = 0;
 
     uint64_t last = logNowUs(), acc = 0, worst = 0;
@@ -224,7 +227,35 @@ int main() {
                      "principal): %.0f ms, máx %.2f ms por frame | %.1f MiB RGBA | frame máx durante la carga %.1f ms",
                      st.queued, st.requestMs, st.uploaded, st.failed, (logNowUs() - resT0) / 1e3, st.readMs, st.decodeMs, st.uploadMs,
                      st.maxUploadFrameMs, st.bytesRgba / 1048576.0, resWorstUs / 1e3);
+                LOGP("[recursos] modo %s | DXT5 %u imágenes, comprimir %.0f ms | caché: %u leídas (%.1f MiB en %.0f ms), %u "
+                     "escritas (%.0f ms) | sonidos %u, %.1f MiB PCM en %.0f ms", res::dxtMode() ? "DXT5" : "RGBA", st.dxtImages,
+                     st.compressMs, st.cacheHits, st.cacheBytes / 1048576.0, st.cacheMs, st.cacheWrites, st.cacheWriteMs,
+                     st.sounds, st.soundBytes / 1048576.0, st.soundMs);
                 gfx::logPools("con los recursos cargados");
+                // se ve en pantalla un rato, para comparar RGBA y DXT5 a ojo; luego se libera
+                game.debugOverlay = [] {
+                    static const char* show[] = {"gfx/gui/title.png", "gfx/classes/knight/", "gfx/items/", "gfx/doodads/"};
+                    float x = 8, y = 330;
+                    for (auto* nm : show) {
+                        GfxTexture* t = res::get(nm);
+                        if (!t) t = res::firstWithPrefix(nm);
+                        if (!t) continue;
+                        float w = t->w, h = t->h, sc = h > 200 ? 200.f / h : 2.f;
+                        if (w * sc > 400) sc = 400.f / w;
+                        if (GfxVertex* v = gfx::reserve(t, Blend::Alpha, 4, true)) {
+                            float X[4] = {x, x + w * sc, x + w * sc, x}, Y[4] = {y, y, y + h * sc, y + h * sc};
+                            float U[4] = {0, 1, 1, 0}, V[4] = {0, 0, 1, 1};
+                            for (int k = 0; k < 4; k++) v[k] = {X[k], Y[k], U[k], V[k], 0xFFFFFFFFu};
+                        }
+                        x += w * sc + 8;
+                    }
+                    static int logged = 0;
+                    if (!logged++) LOGI("[recursos] franja de prueba: %.0f px de ancho (título %s)", x - 8, res::get("gfx/gui/title.png") ? "sí" : "no");
+                };
+                resShowUntil = logNowUs() + 25000000;   // 25 s: la hora de las capturas varía
+                resPhase = 3;
+            } else if (resPhase == 3 && logNowUs() >= resShowUntil) {
+                game.debugOverlay = nullptr;
                 uint64_t tr = logNowUs();
                 unsigned freed = 0;
                 for (auto* g : kResGroups) freed += res::release(g);

@@ -138,3 +138,10 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **ResourceManager**, VISTO 060: 621 imágenes en 3,0 s durante la partida, frame máx. 19,4 ms, 0 cortes de audio, 0 fallos;
   liberar las 621 de golpe: 12,7 ms (frame de 30 ms; en el juego se hará entre actos).
 - **No verificado:** carga de sonidos con ResourceManager (solo imágenes por ahora); un acto completo con sus monstruos.
+
+## Builds 061–066: sonidos y caché DXT5 (18-12-2026, .48)
+- **Sonidos en ResourceManager**, VISTO (registro): 87 `.wav`, 7,1 MiB PCM en 1,2 s, 0 fallos. **No verificado:** que suenen
+  desde `res::sound` (el prototipo aún usa su propia carga).
+- **Caché DXT5**, VISTO: primera vez 8,7 s y escribe 5 grupos; segunda vez la lee (5 MiB en 0,6 s) y todo carga en 1,8 s.
+  VRAM 68,9 MiB libres frente a 58,5 en RGBA. Se ve igual que RGBA (capturas 064 y 066).
+- **Frames y audio** durante la carga: máx. 18,4–19,5 ms, 0 cortes en 061–066.

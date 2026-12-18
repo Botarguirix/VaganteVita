@@ -22,6 +22,8 @@ bool init(int ramMiB = 64);  // MiB del pool RAM de vitaGL
 void beginFrame();                 // limpia la pantalla
 void endFrame();                   // vacía el lote y presenta (espera 1 vblank)
 GfxTexture* createTexture(int w, int h, const void* rgba);
+// Bloques DXT5 ya comprimidos (w*h bytes, orden estándar; vitaGL los reordena). w y h múltiplos de 4.
+GfxTexture* createTextureDxt5(int w, int h, const void* blocks);
 GfxTexture* loadPng(const uint8_t* data, size_t size);
 // Solo descodifica (sin GL: se puede llamar desde otro hilo). Devuelve false si no es un PNG válido.
 bool decodePng(const uint8_t* data, size_t size, int& w, int& h, std::vector<uint8_t>& rgba);

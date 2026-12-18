@@ -114,6 +114,7 @@ public:
     unsigned kills = 0, deaths = 0, floorsCleared = 0, hitsTaken = 0, floorsRejected = 0;
     unsigned enemiesAlive() const;
     bool autoplay = false;
+    void (*debugOverlay)() = nullptr;   // se llama justo antes de presentar el frame
     uint32_t fixedSeed = 0;   // mundo fijo (semilla-*.cfg): misma semilla en cada arranque y al reiniciar tras morir
     bool showMinimap = true;              // config.ini [video] minimapa
     int jumpButton = 0, attackButton = 2;  // config.ini [mando]: índices de botón (cruz 0, círculo 1, cuadrado 2…)

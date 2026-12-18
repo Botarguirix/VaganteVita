@@ -1032,6 +1032,7 @@ void Game::frame(float dt) {
             if (deadT_ > 2.5f) centered("X: empezar de nuevo", 140, sf::Color(230, 210, 160));
         }
     }
+    if (debugOverlay) debugOverlay();   // pruebas (p. ej. imágenes del ResourceManager)
     drawMs = (logNowUs() - t1) / 1e3f;
     uint64_t t2 = logNowUs();
     window.display();

@@ -4,6 +4,23 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — ResourceManager: sonidos y caché DXT5 (builds 061–066)
+- **Sonidos:** el `ResourceManager` carga también los `.wav` de cada grupo a PCM en el núcleo 2 (`res::sound`, listo para
+  `audio::play`). Prueba con `sfx/player`, `sfx/menu` y `sfx/enemy/act1`: 87 sonidos, 7,1 MiB, 1,2 s.
+- **Compresor DXT5 propio** (`port/src/dxt.*`): por bloque toma los dos colores más alejados (bien para pixel art) y alfa de
+  8 niveles. Se sube ya comprimido con `glCompressedTexImage2D` (vitaGL lo reordena para la GPU).
+- **Caché DXT5 por grupo** en `ux0:data/vagante/cache/dxt/<grupo>.vdx`: se crea la primera vez y después se lee de una vez.
+  Se rehace sola si cambia algún archivo de `data.vra`. Imágenes con lados no múltiplos de 4: RGBA dentro de la misma caché.
+- **Medido en la .48** (708 recursos: 621 imágenes + 87 sonidos, jugando):
+  - RGBA: 3,7 s; VRAM 58,5 MiB libres.
+  - DXT5 la primera vez: 8,7 s (comprimir 3,4 s, escribir la caché 1,5 s).
+  - **DXT5 desde la caché: 1,8 s** (5 MiB en 0,6 s + sonidos); VRAM **68,9** MiB libres (10 MiB en vez de 25,3).
+  - Frame máx. durante la carga 18,4–19,5 ms; 0 cortes de audio en todas.
+- **A la vista (066 frente a 064):** el título, el caballero, los objetos y los decorados en DXT5 se ven como en RGBA; solo
+  cambian algunos bloques sueltos.
+- Lección: el reloj del juego y el de las capturas de `jugar.sh` no van alineados (el arranque varía unos segundos);
+  para comparar a ojo, dejar lo que se quiere ver en pantalla bastante tiempo.
+
 ## 18-12-2026 — Live Area y fase 2: hitos 1 y 2 (builds 056–060)
 - **Live Area** con las imágenes del usuario: icono, fondo, botón de inicio y `pic0` (PNG de 8 bits con paleta). Vista en la
   .48. Para ver los cambios hay que cerrar la Live Area abierta (despegar la esquina) y volver a abrirla; `content-rev` subido.

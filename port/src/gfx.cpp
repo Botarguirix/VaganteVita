@@ -161,6 +161,23 @@ GfxTexture* createTexture(int w, int h, const void* rgba) {
     return t;
 }
 
+GfxTexture* createTextureDxt5(int w, int h, const void* blocks) {
+    GfxTexture* t = new GfxTexture;
+    t->w = w; t->h = h; t->dxt = true;
+    glGenTextures(1, &t->id);
+    glBindTexture(GL_TEXTURE_2D, t->id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, w, h, 0, w * h, blocks);
+    g_texBytes += (size_t)w * h * 4;
+    g_texStored += (size_t)w * h;
+    g_texCreated++;
+    g_tex = nullptr;
+    return t;
+}
+
 bool decodePng(const uint8_t* data, size_t size, int& w, int& h, std::vector<uint8_t>& rgba) {
     png_image img; memset(&img, 0, sizeof img); img.version = PNG_IMAGE_VERSION;
     if (!png_image_begin_read_from_memory(&img, data, size)) return false;

@@ -42,7 +42,9 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 1. ✅ **Valores del original** (PDB y cifras sueltas): atributos de clase, vida y daño de rata/limo/murciélago, aceleración,
    rozamiento, escaleras y salto. Lo que faltaba (corte del salto al soltar, caída máxima) queda con diseño propio.
 2. ✅ **`ResourceManager`** (060): imágenes de `data.vra` en segundo plano en el núcleo 2, subida a la GPU de ~1 ms por
-   frame y por franjas; 621 imágenes en 3 s jugando, frame máx. 19,4 ms, 0 cortes. Falta: sonidos y caché DXT5 por acto.
+   frame y por franjas; 621 imágenes en 3 s jugando, frame máx. 19,4 ms, 0 cortes.
+   ✅ 061–066: sonidos `.wav` y **caché DXT5 propia por grupo** en ux0 (1,8 s y 10 MiB de VRAM en vez de 3,7 s y 25 MiB).
+   Falta: usarlo desde el juego (el prototipo aún carga por su cuenta) y comprobar si 64 MiB de pool RAM bastan.
 3. ⏸ `GameEngine`, entidades y colisiones: **pendiente de decidir el enfoque**. No se traducirá el código descompilado del
    juego; la opción es un motor propio que use tus datos en tiempo de ejecución y las cifras ya documentadas.
 4. `Config` e `Input` sobre el lector de `.ini`.
@@ -76,4 +78,4 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 
 ## Próximos pasos
 1. Decidir el enfoque del hito 3 (motor propio).
-2. `ResourceManager`: sonidos, caché DXT5 por acto y comprobar si 64 MiB de pool RAM bastan.
+2. Pasar el prototipo a `ResourceManager` (texturas y sonidos) y medir un acto completo.
