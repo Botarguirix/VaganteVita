@@ -46,7 +46,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
    ✅ 061–066: sonidos `.wav` y **caché DXT5 propia por grupo** en ux0 (1,8 s y 10 MiB de VRAM en vez de 3,7 s y 25 MiB).
    ✅ 067–069: **el prototipo carga con él** (texturas y sonidos enlazados sin copiar; listo 1,0 s después de empezar con la
    caché DXT5; música del título a los 2,36 s; sonidos verificados en el mezclador).
-   Falta: medir un acto completo cargado por grupos y si 64 MiB de pool RAM bastan.
+   ✅ 070–072: **acto 1 completo** (2153 recursos): 5,4 s desde la caché DXT5, 52,6 MiB de VRAM libres, 60 fps, y el
+   pool RAM de 64 MiB basta. Pendiente: liberar por partes (45 ms de golpe) y cachear los sonidos ya convertidos.
 3. ⏸ `GameEngine`, entidades y colisiones: **pendiente de decidir el enfoque**. No se traducirá el código descompilado del
    juego; la opción es un motor propio que use tus datos en tiempo de ejecución y las cifras ya documentadas.
 4. `Config` e `Input` sobre el lector de `.ini`.
@@ -76,9 +77,10 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 
 ## Herramientas de prueba (en la consola)
 - `piloto-*.cfg`: piloto automático. `recorrido-*.cfg`: teletransporte a la salida cada N segundos (Select a mano). `semilla-*.cfg`: mundo fijo.
-  `dxt-*.cfg`: texturas en DXT5. `recursos-*.cfg`: prueba de carga de grupos del ResourceManager.
-  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  `dxt-*.cfg`: texturas en DXT5. `recursos-*.cfg`: prueba de carga de grupos del ResourceManager. `acto-*.cfg`: carga
+  del acto 1 completo.
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
 1. Decidir el enfoque del hito 3 (motor propio).
-2. Medir un acto completo cargado por grupos con el `ResourceManager` (y el pool RAM de 64 MiB).
+2. `ResourceManager`: liberar por partes y cachear los sonidos convertidos (opcional, antes de los actos 2–4).

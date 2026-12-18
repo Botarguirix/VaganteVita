@@ -4,6 +4,29 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Acto 1 completo cargado con el ResourceManager (builds 070–072)
+- Prueba nueva `acto-*.cfg` / `ACTO=1` en `jugar.sh`: a los 5 s de partida pide todo lo que usaría el acto 1 (cuevas),
+  estimado por los nombres de `data.vra`:
+  - las 6 clases (peor caso, 4 jugadores), interfaz, objetos, efectos, decorados, trampas, proyectiles y santuarios;
+  - rata, limo, murciélago, goblin, rey goblin, lurker, gusano, dragón bebé, bombardero, mimic y tendero;
+  - los sonidos del jugador, del menú, varios, del acto 1 y los sueltos de `gfx/` y `sfx/`.
+  En total, **2153 recursos** (2020 imágenes y 133 sonidos).
+- **Medido en la .48, jugando con el piloto:**
+
+  | Modo | Tiempo | VRAM libre | Texturas en VRAM | Frame máx. | Cortes |
+  |---|---|---|---|---|---|
+  | RGBA (070) | 11,8 s | 32,0 de 96 MiB | 51,8 MiB | 21,7 ms | 0 |
+  | DXT5 creando caché (071) | 20,8 s (comprimir 6,8 s, escribir 3,4 s) | 52,6 MiB | 16,7 MiB | 19,4 ms | 0 |
+  | **DXT5 desde la caché (072)** | **5,4 s** (12,8 MiB de caché en 1,5 s; sonidos 2,3 s) | **52,6 MiB** | 16,7 MiB | 21,0 ms | 1 |
+
+  - En las tres, 60 fps durante la carga; solo 2–3 frames de 20–22 ms.
+  - El pool RAM de vitaGL no cambia (25,5 de 62 MiB libres): las texturas van a VRAM. **64 MiB bastan.**
+  - Heap +15 MiB por los sonidos en PCM (27,3 de 160 MiB usados).
+- **A mejorar:**
+  - Liberar el acto de golpe cuesta 45 ms (frame de 62 ms). Habrá que hacerlo tras una pantalla de carga o por partes.
+  - Los sonidos (2,3 s) son ahora lo más lento con la caché; se podrían guardar ya convertidos.
+  - Hubo 1 corte de audio en 072, al empezar a leer la caché a la vez que la música; la causa no está comprobada.
+
 ## 18-12-2026 — El prototipo carga con el ResourceManager (builds 067–069)
 - **Texturas y sonidos del prototipo** (20 imágenes y 8 efectos) ya no se cargan en el hilo principal: se piden al
   `ResourceManager` como grupos con nombre (`res::requestFiles`: «proto/titulo», «proto/texturas», «proto/sonidos») y se

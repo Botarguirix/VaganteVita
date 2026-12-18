@@ -156,3 +156,16 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Frames y audio:** 60 fps, frame máx. 18,0–20,3 ms, 0 cortes.
 - **No verificado:** un acto completo cargado por grupos (el prototipo solo tiene el acto 1); si 64 MiB de pool RAM bastan al
   juego completo (el prototipo usa 36,5 de 62).
+
+## Builds 070–072: acto 1 completo con el ResourceManager (18-12-2026, .48)
+- **Carga del acto 1 entero** (2153 recursos, estimados por nombre), VISTO (registro y capturas partida_070–072):
+  - RGBA 11,8 s, VRAM 32 MiB libres;
+  - DXT5 creando la caché 20,8 s;
+  - DXT5 desde la caché 5,4 s, VRAM 52,6 MiB libres.
+  - En todas: 0 fallos, 60 fps, frame máx. 19,4–21,7 ms.
+- **Pool RAM de vitaGL de 64 MiB**, VISTO: no se mueve al cargar el acto (25,5 de 62 MiB libres). Basta.
+- **Audio:** 0 cortes en 070 y 071; 1 corte en 072 al empezar la carga (causa sin comprobar).
+- **Liberar el acto:** 45 ms de golpe (frame de 62 ms); queda pendiente hacerlo por partes o tras una pantalla de carga.
+- **No verificado:**
+  - que la lista coincida con la que pediría el juego original: es una estimación por nombres, y no lee el código del original;
+  - los actos 2 a 4 y el final.

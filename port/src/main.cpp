@@ -144,7 +144,7 @@ int main() {
     LOGI("config: %u valores leídos (piloto %d, semilla %u, recorrido %.0f s, minimapa %d, dxt %d, saltar %d, atacar %d)",
          (unsigned)cfg.size(), (int)cfg.getBool("juego", "piloto", false), game.fixedSeed, game.tourSecs, (int)game.showMinimap,
          (int)gfx::dxt(), game.jumpButton, game.attackButton);
-    bool texTest = false, resTest = false;
+    bool texTest = false, resTest = false, actTest = false;
     // Piloto automático si hay algún ux0:data/vagante/piloto-*.cfg (el agente sube uno nuevo en cada partida y
     // al terminar lo renombra: no se puede sobrescribir ni reutilizar un nombre enviado a la papelera).
     bool autoplay = cfg.getBool("juego", "piloto", false);
@@ -163,6 +163,7 @@ int main() {
                 LOGI("mundo fijo por %s: semilla %u", de.d_name, game.fixedSeed);
             }
             else if (!strncmp(de.d_name, "dxt-", 4)) { gfx::setDxt(true); LOGI("texturas en DXT5 por %s", de.d_name); }
+            else if (!strncmp(de.d_name, "acto-", 5)) { resTest = actTest = true; LOGI("prueba de acto completo activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recursos-", 9)) { resTest = true; LOGI("prueba de ResourceManager activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "prueba-texturas-", 16)) { texTest = true; LOGI("prueba de texturas activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recorrido-", 10)) {
@@ -187,6 +188,26 @@ int main() {
     // (clase, interfaz, objetos, efectos, decorados) y lo carga mientras se juega; registra tiempos, frames y VRAM.
     static const char* kResGroups[] = {"gfx/classes/knight/", "gfx/gui/", "gfx/items/", "gfx/fx/", "gfx/doodads/",
                                        "sfx/player/", "sfx/menu/", "sfx/enemy/act1/"};
+    // Prueba de acto completo (acto-*.cfg): lo que pediría el acto 1 (cuevas), estimado por los nombres de data.vra:
+    // las 6 clases (peor caso, 4 jugadores), interfaz, objetos, efectos, decorados, trampas, proyectiles, santuarios,
+    // los monstruos de cuevas y sus jefes, y los sonidos del jugador, menú, varios y del acto 1. Más las imágenes y
+    // sonidos sueltos de la raíz de gfx/ y sfx/ (pedidos como lista).
+    static const char* kActGroups[] = {
+        "gfx/classes/", "gfx/gui/", "gfx/items/", "gfx/fx/", "gfx/doodads/", "gfx/traps/", "gfx/projectiles/", "gfx/shrines/",
+        "gfx/affinities/", "gfx/familiar/", "gfx/chicken/", "gfx/damsel/", "gfx/throwables/",
+        "gfx/monster/rat/", "gfx/monster/slime/", "gfx/monster/bat/", "gfx/monster/goblin/", "gfx/monster/goblin_king/",
+        "gfx/monster/lurker/", "gfx/monster/worm/", "gfx/monster/baby_dragon/", "gfx/monster/divebomber/",
+        "gfx/monster/mimic/", "gfx/monster/shopkeeper/",
+        "sfx/player/", "sfx/menu/", "sfx/misc/", "sfx/enemy/act1/", "sfx/enemy/misc/", "sfx/npc/"};
+    const char* const* groups = actTest ? kActGroups : kResGroups;
+    const int nGroups = actTest ? (int)(sizeof kActGroups / sizeof *kActGroups) : (int)(sizeof kResGroups / sizeof *kResGroups);
+    std::vector<std::string> rootFiles;
+    if (actTest)
+        vra.forEach([&](const std::string& n) {
+            bool img = n.size() > 8 && !n.compare(0, 4, "gfx/") && n.find('/', 4) == std::string::npos && !n.compare(n.size() - 4, 4, ".png");
+            bool wav = n.size() > 8 && !n.compare(0, 4, "sfx/") && n.find('/', 4) == std::string::npos && !n.compare(n.size() - 4, 4, ".wav");
+            if (img || wav) rootFiles.push_back(n);
+        });
     int resPhase = 0;
     bool resPools = false;
     uint64_t resShowUntil = 0;               // 0 esperando, 1 cargando, 2 hecho
@@ -216,10 +237,12 @@ int main() {
             if (resPhase == 1 && dtUs > resWorstUs) resWorstUs = dtUs;
             if (resPhase == 0 && logNowUs() + 1000000 >= resStart && !resPools) { gfx::logPools("antes de ResourceManager"); resPools = true; }
             if (resPhase == 0 && logNowUs() >= resStart) {
-                unsigned n = 0;
-                for (auto* g : kResGroups) n += res::request(g);
-                (void)n;
-                LOGP("[recursos] pedidos %d grupos (el hilo de carga recorre el índice)", (int)(sizeof kResGroups / sizeof *kResGroups));
+                res::resetStats();   // sin lo que ya cargó el prototipo
+                logMemory("antes de la prueba de recursos");
+                for (int g = 0; g < nGroups; g++) res::request(groups[g]);
+                if (!rootFiles.empty()) res::requestFiles("acto/raiz", rootFiles);
+                LOGP("[recursos] %s: pedidos %d grupos%s (el hilo de carga recorre el índice)", actTest ? "acto 1 completo" : "prueba",
+                     nGroups, rootFiles.empty() ? "" : " + raíz de gfx/ y sfx/");
                 resT0 = logNowUs(); resPhase = 1;
             } else if (resPhase == 1 && res::idle()) {
                 const res::Stats& st = res::stats();
@@ -232,6 +255,7 @@ int main() {
                      st.compressMs, st.cacheHits, st.cacheBytes / 1048576.0, st.cacheMs, st.cacheWrites, st.cacheWriteMs,
                      st.sounds, st.soundBytes / 1048576.0, st.soundMs);
                 gfx::logPools("con los recursos cargados");
+                logMemory("con los recursos cargados");
                 // se ve en pantalla un rato, para comparar RGBA y DXT5 a ojo; luego se libera
                 game.debugOverlay = [] {
                     static const char* show[] = {"gfx/gui/title.png", "gfx/classes/knight/", "gfx/items/", "gfx/doodads/"};
@@ -258,8 +282,9 @@ int main() {
                 game.debugOverlay = nullptr;
                 uint64_t tr = logNowUs();
                 unsigned freed = 0;
-                for (auto* g : kResGroups) freed += res::release(g);
+                for (int g = 0; g < nGroups; g++) freed += res::release(groups[g]);
                 LOGP("[recursos] liberadas %u en %.1f ms", freed, (logNowUs() - tr) / 1e3);
+                gfx::logPools("tras liberar");
                 resPhase = 2;
             }
         }
