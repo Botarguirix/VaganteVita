@@ -216,3 +216,16 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Mimo cerrado**, VISTO (captura 097).
 - **No verificado:** el mimo despertando y saltando; el acechador mordiendo en una captura; los colores del limo y del
   murciélago en pantalla. Todo lo del reparto de variantes y los valores de los tres monstruos nuevos es provisional.
+
+## Builds 098–102: lista de entidades y jefes del acto 1 (18-12-2026, .48)
+- **Golpes por el bucle común**, VISTO (registro 101–102): golpes del jugador (daño 2–4) y del goblin (`goblin-stab`,
+  daño 2) resueltos en `resolveStrikes`; hasta 41 entidades a la vez; 60 fps.
+- **Rey goblin**, VISTO (registro y capturas 098): despierta, llama 2 goblins, 25 acciones, 10 aciertos, muere a los 18 s;
+  sprite mirando al jugador.
+- **Dragón**, VISTO (registro y capturas 099): despierta, vuela, 15 bolas de fuego con 5 aciertos.
+- **Gusano**, VISTO (registro y capturas 100): sale de la roca, cuerpo de segmentos, ácido y embestida; mata al jugador.
+- **Salida cerrada con el jefe vivo**, VISTO (registro 102): el rey sale en el piso 3 junto a la salida; el piso solo se
+  supera al derrotarlo. El dragón sale en el piso 6.
+- **No verificado:** el ácido del gusano no acertó ni una vez (17 lanzados); el picado del dragón en una captura; el
+  orden de los fotogramas del gusano (se usa el primero, girado). Todos los valores y comportamientos de los jefes son
+  provisionales, sin comparar con el PC.

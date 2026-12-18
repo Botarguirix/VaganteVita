@@ -75,6 +75,7 @@ public:
                   bool always = false) const;
     const AttackScript* script() const { return s_; }
     const WeaponDef* weapon() const { return w_; }
+    unsigned serial() const { return serial_; }   // cambia en cada start(): un golpe nuevo
 private:
     int duration(int k) const;           // provisional: per-frame-duration × weapon-duration-factor (mín. 1)
     const AttackScript* s_ = nullptr;
@@ -82,6 +83,7 @@ private:
     bool left_ = false;
     int key_ = 0;
     float t_ = 0, inKey_ = 0;
+    unsigned serial_ = 0;
 };
 
 }  // namespace game

@@ -61,23 +61,38 @@ struct Body {
     sf::FloatRect box() const { return sf::FloatRect(pos.x - hw, pos.y - hh, hw * 2, hh); }
 };
 
-class Player {
+// Lo común a todo lo que vive en el piso (jugador, monstruos, jefes, proyectiles): cuerpo, vida, bando y golpe en
+// curso. Todos van en una sola lista (Game::actors_) y los golpes entre bandos se resuelven en un mismo bucle
+// (Game::resolveStrikes) con la misma prueba de polígono contra caja.
+enum Team { TeamPlayer, TeamMonster };
+struct Actor {
+    int8_t what = 0;                     // 0 jugador, 1 monstruo, 2 proyectil
+    Body b;
+    Team team = TeamMonster;
+    int hp = 1, maxHp = 1;
+    float hurtT = 0;                     // > 0: recién golpeado (invulnerable el jugador; parpadeo)
+    game::Attack atk;                    // golpe en curso (attacks.json)
+    int atkBonus = 0;                    // se suma al daño de la forma que toca (provisional)
+    unsigned struckSerial = 0;           // golpe (Attack::serial) al que pertenece struck
+    std::vector<const Actor*> struck;    // a quién ha tocado ya el golpe en curso (un acierto por golpe y objetivo)
+};
+
+class Player : public Actor {
 public:
+    Player() { team = TeamPlayer; hp = maxHp = 100; }   // caballero: VIT 5 → 5·10 + 50 (Player::updateStats)
     void reset(sf::Vector2f p);
     void step(const Level& lv, const Pad& pad, float frames);
     void draw(sf::RenderTarget& t) const;
     bool attacking() const { return atk.hitting(); }   // el tramo actual del guion golpea (attacks.json)
-    game::Attack atk;                                   // golpe en curso: player-swing + espada, de attacks.json
-    Body b;
     bool facingLeft = false, jumpHeld = false, attackHeld = false, climbing = false;
-    float animT = 0, idleT = 0, attackT = -1, hurtT = 0, dropT = 0;
-    int hp = 100, maxHp = 100, attackId = 0;   // caballero: VIT 5 → 5·10 + 50 (Player::updateStats)
+    float animT = 0, idleT = 0, attackT = -1, dropT = 0;
     int meleeDamage = 3;                       // caballero: STR 3·0,5 + DEX 2·0,25 + 1
     bool justJumped = false, justLanded = false, justSwung = false;
 };
 
 // Monstruos: un tipo por clase del original (Entity::EntityType), con su ficha en una tabla (kMonsters, proto.cpp).
-enum EnemyKind { Rat, Slime, Bat, Goblin, Lurker, DiveBomber, Mimic, NumKinds };
+enum EnemyKind { Rat, Slime, Bat, Goblin, Lurker, DiveBomber, Mimic, GoblinKing, Dragon, Worm, NumKinds };
+const int FirstBoss = GoblinKing;   // los jefes no salen al repartir los monstruos (peso 0)
 struct MonsterDef {
     const char* name;
     int hp;                   // vida con healthScaleFactor 1
@@ -90,15 +105,26 @@ struct MonsterDef {
     int weight;               // peso al repartir los monstruos de un piso (provisional)
 };
 const MonsterDef& monsterDef(EnemyKind k);
-struct Enemy {
-    EnemyKind kind;
-    Body b;
-    int hp = 2, dir = 1, lastHit = -1, minDmg = 1, maxDmg = 1;
-    float t = 0, hurtT = 0, deadT = -1, anim = 0, atkCool = 0;
-    bool awake = false, atkDone = false;
+struct Enemy : Actor {
+    Enemy() { what = 1; }
+    EnemyKind kind = Rat;
+    int dir = 1, minDmg = 1, maxDmg = 1;
+    float t = 0, deadT = -1, anim = 0, atkCool = 0;
+    bool awake = false, atkDone = false, summoned = false;
     int pal = 0, state = 0;   // pal: variante de color (palettes.json); state: fase propia del monstruo
     float stateT = 0;
-    game::Attack atk;         // ataque en curso (attacks.json), por el mismo camino que el del jugador
+    float t2 = 0;             // jefes: disparos hechos en la acción en curso
+    sf::Vector2f aim;         // jefes: punto al que va o al que apunta
+    std::vector<sf::Vector2f> trail;   // gusano: posiciones de la cabeza, para el cuerpo
+};
+
+// Proyectil (bola de fuego del dragón, ácido del gusano): también un Actor, en la misma lista.
+struct Shot : Actor {
+    Shot() { what = 2; }
+    int kind = 0;             // 0 fuego, 1 ácido
+    int minDmg = 1, maxDmg = 1;
+    float life = 0, anim = 0;
+    bool gone = false;
 };
 
 // Piloto automático: busca un camino entre casillas donde se puede estar de pie (andar, saltar, caer) hasta la
@@ -139,6 +165,13 @@ public:
     unsigned variants = 0, recolored = 0;      // monstruos con variante de color en el piso; texturas recoloreadas
     float recolorMs = 0;
     unsigned lurkerBites = 0, bomberBlasts = 0, mimicWakes = 0, specialHits = 0;   // registro de los monstruos nuevos
+    // lista de entidades: golpes resueltos en el bucle común, por bando del que golpea
+    unsigned strikesByPlayer = 0, strikesByMonsters = 0, actorsMax = 0;
+    // jefes
+    int testBoss = 0;                     // jefe-*.cfg: 1 rey goblin, 2 dragón, 3 gusano en el piso 1, junto al jugador
+    unsigned bossesMet = 0, bossesKilled = 0, bossActions = 0, bossHits = 0, shotsFired = 0, shotHits = 0, summons = 0;
+    int bossHpLeft = -1;
+    float bossFightS = 0;
     bool autoplay = false;
     void (*debugOverlay)() = nullptr;   // se llama justo antes de presentar el frame
     uint32_t fixedSeed = 0;   // mundo fijo (semilla-*.cfg): misma semilla en cada arranque y al reiniciar tras morir
@@ -154,6 +187,18 @@ private:
     void stepEnemies(float f);
     void drawEnemies();
     void hurtPlayer(int dmg, float fromX);
+    void resolveStrikes();
+    void strike(Actor& from, Actor& to, int dmg, float knockback);
+    void hurtEnemy(Enemy& e, int dmg, float kbDir, float knockback, bool byPlayer);
+    void spawnBoss(EnemyKind k, sf::Vector2f near);
+    void stepBoss(Enemy& e, sf::Vector2f d, const sf::FloatRect& pb, float f);
+    void stepShots(float f);
+    void fire(int kind, sf::Vector2f from, sf::Vector2f vel, int minDmg, int maxDmg);
+    void drawBoss(const Enemy& e, sf::Color c);
+    bool bossAlive() const;
+    std::vector<Actor*> actors_;          // jugador, monstruos y proyectiles: se rehace cada frame
+    std::vector<Shot> shots_;
+    std::vector<Enemy> pendingSpawn_;     // goblins llamados por el rey: entran al terminar el frame
     void buildMinimap();
     sf::RenderTexture minimap_;   // un píxel por tesela; se pinta una vez por piso (prueba de RenderTexture, fase 1)
     sf::Texture minimapTiles_;
@@ -161,8 +206,6 @@ private:
     Level level_;
     Player player_;
     std::vector<Enemy> enemies_;
-    std::vector<std::vector<sf::Vector2f>> hitPolys_;     // formas de golpe del jugador en este frame (mundo)
-    std::vector<const game::HitShape*> hitShapes_;
     std::vector<std::vector<sf::Vector2f>> mPolys_;       // formas de golpe de un monstruo (temporal)
     std::vector<const game::HitShape*> mShapes_;
     std::map<std::pair<const sf::Texture*, int>, std::unique_ptr<sf::Texture>> recolor_;   // (textura, variante) → copia
@@ -177,6 +220,9 @@ private:
     sf::Music music_;
     sf::SoundBuffer sJump_, sLand_, sConfirm_, sSwing_, sHitE_, sHurt_, sSlimeDie_, sBatHurt_, sLurk_, sBoom_, sMimic_, sGobHurt_;
     sf::Sound jump_, land_, confirm_, swing_, hitE_, hurt_, die_, batHurt_, lurk_, boom_, mimicS_, gobHurt_;
+    // jefes del acto 1
+    sf::SoundBuffer sKRoar_, sKStomp_, sKDash_, sKLeap_, sKAxe_, sDFire_, sDDive_, sDDiveEnd_, sDFlap_, sDSnore_, sWScream_, sWSpit_, sWAcid_, sWDeath_;
+    sf::Sound kRoar_, kStomp_, kDash_, kLeap_, kAxe_, dFire_, dDive_, dDiveEnd_, dFlap_, dSnore_, wScream_, wSpit_, wAcid_, wDeath_;
     uint32_t seed_ = 1, restartSeed_ = 1, dmgRng_ = 0x9e3779b9;
     unsigned floor_ = 0;
     bool prevAttackTest_ = false;
@@ -193,6 +239,9 @@ struct Assets {
     sf::Texture ratRun, ratDead, slimeStand, slimeJump, bat;
     sf::Texture gobStand, gobWalk, gobJump, gobAttack, gobHurt, gobDead;
     sf::Texture lurkAttack, lurkRetract, lurkDead, bombHang, bombFall, bombExplode, mimic, mimicTransform, mimicActive, mimicHurt;
+    sf::Texture kStand, kWalk, kPrepHop, kJump, kChargeAtk, kRoar, kHurt, kDead;                  // rey goblin
+    sf::Texture dFly, dSpit, dDive, dFall, dLaunch, dHurt, dDead, dSleep, fireball;                // dragón
+    sf::Texture wHead, wBody, wSpit;                                                              // gusano
     sf::Texture weapons;   // gfx/items/items-weapons.png (hoja de armas de attacks.json)
     void request();                  // las pide al ResourceManager (núcleo 2)
     bool bind(bool loadMissing);     // las enlaza si ya están; loadMissing: las que falten, a la antigua (hilo principal)

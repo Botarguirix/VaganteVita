@@ -179,6 +179,15 @@ int main() {
                 if (atof(buf) > 0) pumpMs = atof(buf);
                 LOGI("subida a la GPU: %.1f ms por frame por %s", pumpMs, de.d_name);
             }
+            else if (!strncmp(de.d_name, "jefe-", 5)) {
+                // jefe de prueba en el piso 1: 1 rey goblin, 2 dragón, 3 gusano
+                char path[256], buf[16] = {0};
+                snprintf(path, sizeof path, DATA_DIR "/%s", de.d_name);
+                SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+                if (fd >= 0) { sceIoRead(fd, buf, sizeof buf - 1); sceIoClose(fd); }
+                game.testBoss = atoi(buf) >= 1 && atoi(buf) <= 3 ? atoi(buf) : 1;
+                LOGI("jefe de prueba %d en el piso 1 por %s", game.testBoss, de.d_name);
+            }
             else if (!strncmp(de.d_name, "cajas-", 6)) { game.showHitboxes = true; LOGI("formas de golpe visibles por %s", de.d_name); }
             else if (!strncmp(de.d_name, "acto-", 5)) { resTest = actTest = true; LOGI("prueba de acto completo activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recursos-", 9)) { resTest = true; LOGI("prueba de ResourceManager activada por %s", de.d_name); }
@@ -342,6 +351,12 @@ int main() {
                  game.monsterSwings, game.monsterHits, game.monsterHits ? game.monsterDmgMin : 0, game.monsterDmgMax);
             LOGI("variantes de color: %u monstruos del piso, %u texturas recoloreadas (%.1f ms) | acechador mordiscos %u, bombardero explosiones %u, mimos despiertos %u, aciertos %u",
                  game.variants, game.recolored, game.recolorMs, game.lurkerBites, game.bomberBlasts, game.mimicWakes, game.specialHits);
+            LOGI("lista de entidades: hasta %u a la vez | golpes resueltos en el bucle común: del jugador %u, de monstruos %u",
+                 game.actorsMax, game.strikesByPlayer, game.strikesByMonsters);
+            if (game.bossesMet)
+                LOGI("jefes: vistos %u, muertos %u, vida del actual %d, acciones %u, aciertos al jugador %u, proyectiles %u (aciertos %u), invocados %u, combate %.0f s",
+                     game.bossesMet, game.bossesKilled, game.bossHpLeft, game.bossActions, game.bossHits, game.shotsFired,
+                     game.shotHits, game.summons, game.bossFightS);
             acc = worst = 0; frames = 0; sumLogic = sumDraw = maxLogic = 0;
             static unsigned windows = 0;
             if (++windows % 12 == 0) gfx::logPools("en juego");   // cada minuto

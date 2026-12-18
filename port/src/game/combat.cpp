@@ -101,7 +101,7 @@ bool polyHitsBox(const std::vector<sf::Vector2f>& poly, const sf::FloatRect& box
 
 // ---------------- Attack ----------------
 void Attack::start(const AttackScript* s, const WeaponDef* w, bool left) {
-    s_ = s; w_ = w; left_ = left; key_ = 0; t_ = 0; inKey_ = 0;
+    s_ = s; w_ = w; left_ = left; key_ = 0; t_ = 0; inKey_ = 0; serial_++;
 }
 
 int Attack::duration(int k) const {

@@ -42,7 +42,18 @@ static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
                        {&a.bombFall, "gfx/monster/divebomber/spiderBomber_fall.png"},
                        {&a.bombExplode, "gfx/monster/divebomber/spiderBomber_explode.png"}, {&a.mimic, "gfx/monster/mimic/mimic.png"},
                        {&a.mimicTransform, "gfx/monster/mimic/mimic_transform.png"},
-                       {&a.mimicActive, "gfx/monster/mimic/mimic_active.png"}, {&a.mimicHurt, "gfx/monster/mimic/mimic_hurt.png"}});
+                       {&a.mimicActive, "gfx/monster/mimic/mimic_active.png"}, {&a.mimicHurt, "gfx/monster/mimic/mimic_hurt.png"},
+                       {&a.kStand, "gfx/monster/goblin_king/stand.png"}, {&a.kWalk, "gfx/monster/goblin_king/walk.png"},
+                       {&a.kPrepHop, "gfx/monster/goblin_king/prep_hop.png"}, {&a.kJump, "gfx/monster/goblin_king/jump.png"},
+                       {&a.kChargeAtk, "gfx/monster/goblin_king/charge_attack.png"}, {&a.kRoar, "gfx/monster/goblin_king/roar.png"},
+                       {&a.kHurt, "gfx/monster/goblin_king/hurt.png"}, {&a.kDead, "gfx/monster/goblin_king/dead.png"},
+                       {&a.dFly, "gfx/monster/baby_dragon/baby_dragon_flying.png"},
+                       {&a.dSpit, "gfx/monster/baby_dragon/launching_fireballs.png"}, {&a.dDive, "gfx/monster/baby_dragon/dive.png"},
+                       {&a.dFall, "gfx/monster/baby_dragon/fall.png"}, {&a.dLaunch, "gfx/monster/baby_dragon/launch.png"},
+                       {&a.dHurt, "gfx/monster/baby_dragon/hurt.png"}, {&a.dDead, "gfx/monster/baby_dragon/dead.png"},
+                       {&a.dSleep, "gfx/monster/baby_dragon/unconscious.png"}, {&a.fireball, "gfx/projectiles/fireball_small.png"},
+                       {&a.wHead, "gfx/monster/worm/head.png"}, {&a.wBody, "gfx/monster/worm/body.png"},
+                       {&a.wSpit, "gfx/monster/worm/spitball.png"}});
     return v;
 }
 void Assets::request() {
@@ -397,7 +408,7 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
     if (pad.attack && !attackHeld && attackT < 0) {
         const game::AttackScript* swingScript = game::gameData().attack("player-swing");
         const game::WeaponDef* sword = game::gameData().weapon("sword");
-        if (swingScript) { atk.start(swingScript, sword, facingLeft); attackT = 0; attackId++; justSwung = true; }
+        if (swingScript) { atk.start(swingScript, sword, facingLeft); attackT = 0; justSwung = true; }
     }
     attackHeld = pad.attack;
     if (atk.running()) { atk.step(f); attackT = atk.running() ? atk.time() : -1; }
@@ -713,9 +724,14 @@ static const MonsterDef kMonsters[NumKinds] = {
     {"acechador", 6, 6, 6, 3, 6, 0, nullptr, true, "lurker", 2},          // escondido en el suelo; muerde hacia arriba
     {"bombardero", 3, 5, 8, 4, 8, 0, nullptr, true, "divebomber", 2},     // cuelga del techo, cae y explota
     {"mimo", 20, 7, 12, 4, 8, 1.4f, nullptr, true, nullptr, 1},           // cofre que despierta y salta
+    // Jefes del acto 1 (peso 0: no salen al repartir). Todo provisional: vida, daño y comportamiento propios, sin medir.
+    {"rey goblin", 80, 6, 15, 3, 5, 1.0f, nullptr, true, "goblin_king", 0},   // salta y pisa, carga con el hacha, llama goblins
+    {"dragón", 90, 10, 22, 3, 5, 1.4f, nullptr, true, "dragon", 0},           // duerme; vuela, escupe fuego y se lanza en picado
+    {"gusano", 110, 9, 18, 6, 10, 1.7f, nullptr, true, "worm", 0},            // atraviesa la roca, escupe ácido y embiste
 };
 static const char* const kFolder[NumKinds] = {"gfx/monster/rat/", "gfx/monster/slime/", "gfx/monster/bat/",
-    "gfx/monster/goblin/", "gfx/monster/lurker/", "gfx/monster/divebomber/", "gfx/monster/mimic/"};
+    "gfx/monster/goblin/", "gfx/monster/lurker/", "gfx/monster/divebomber/", "gfx/monster/mimic/",
+    "gfx/monster/goblin_king/", "gfx/monster/baby_dragon/", "gfx/monster/worm/"};
 
 // Píxeles de todas las variantes de los monstruos de la tabla, preparados en el núcleo 1 (hilo de carga): al empezar un
 // piso solo queda subirlos a la GPU. Clave: nombre del archivo + variante.
@@ -724,7 +740,7 @@ static std::map<std::pair<std::string, int>, VariantPixels> g_variantPx;
 static void prebuildVariants() {
     uint64_t t0 = logNowUs();
     unsigned n = 0;
-    for (int k = 0; k < NumKinds; k++) {
+    for (int k = 0; k < FirstBoss; k++) {   // los jefes salen con sus colores normales (por ahora)
         const game::PaletteGroup* g = kMonsters[k].palGroup ? game::palettes().group(kMonsters[k].palGroup) : nullptr;
         if (!g) continue;
         for (auto& t : assetList()) {
@@ -751,6 +767,15 @@ static int pickVariant(const game::PaletteGroup* g, uint32_t& seed) {
 }
 const MonsterDef& monsterDef(EnemyKind k) { return kMonsters[k]; }
 
+// Un monstruo con la ficha de su tipo; los pies en p.
+static Enemy makeEnemy(EnemyKind k, sf::Vector2f p) {
+    const MonsterDef& md = kMonsters[k];
+    Enemy e; e.kind = k; e.b.pos = p;
+    e.hp = e.maxHp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh; e.minDmg = md.minDmg; e.maxDmg = md.maxDmg;
+    e.atkBonus = k == Goblin ? 1 : 0;   // goblin: 1 + el daño del guion (0–1), provisional
+    return e;
+}
+
 void Game::spawnEnemies(uint32_t seed) {
     enemies_.clear();
     for (auto& n : spawned) n = 0;
@@ -761,16 +786,13 @@ void Game::spawnEnemies(uint32_t seed) {
         sf::Vector2f p(c.x * TILE + 8.f, (c.y + 1) * TILE - 0.01f);
         sf::Vector2f d = p - level_.spawn();
         if (d.x * d.x + d.y * d.y < 160 * 160) continue;
-        Enemy e;
         int totalW = 0;
         for (auto& m : kMonsters) totalW += m.weight;
         int w = (int)(rnd(seed) % (unsigned)totalW), k = 0;
         while (w >= kMonsters[k].weight) w -= kMonsters[k++].weight;
-        e.kind = (EnemyKind)k;
+        Enemy e = makeEnemy((EnemyKind)k, p);
         const MonsterDef& md = monsterDef(e.kind);
-        e.b.pos = p;
         e.dir = rnd(seed) & 1 ? 1 : -1;
-        e.hp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh; e.minDmg = md.minDmg; e.maxDmg = md.maxDmg;
         if (e.kind == Slime) e.t = frand(seed) * 60;
         if (e.kind == Bat || e.kind == DiveBomber) {
             // colgar del techo más cercano encima
@@ -900,12 +922,18 @@ void Game::hurtPlayer(int dmg, float fromX) {
 
 void Game::stepEnemies(float f) {
     const sf::FloatRect pb = player_.b.box();
-    player_.atk.hitPolys(player_.b.pos, hitPolys_, hitShapes_);
     for (auto& e : enemies_) {
-        if (fabsf(e.b.pos.x - player_.b.pos.x) > 400 || fabsf(e.b.pos.y - player_.b.pos.y) > 260) continue;  // fuera de la zona activa
+        bool boss = e.kind >= FirstBoss && e.awake;   // un jefe despierto sigue activo aunque se aleje
+        if (!boss && (fabsf(e.b.pos.x - player_.b.pos.x) > 400 || fabsf(e.b.pos.y - player_.b.pos.y) > 260)) continue;  // fuera de la zona activa
         if (e.hurtT > 0) e.hurtT -= f;
         e.anim += f;
-        if (e.deadT >= 0) { e.deadT += f; if (e.kind != Bat || e.b.onGround) e.b.vel.x *= 0.8f; e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f); e.b.move(level_, f); continue; }
+        if (e.deadT >= 0) {
+            e.deadT += f;
+            if (e.kind == Worm) continue;   // el gusano se queda donde muere
+            if (e.kind != Bat || e.b.onGround) e.b.vel.x *= 0.8f;
+            e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f); e.b.move(level_, f);
+            continue;
+        }
         sf::Vector2f d = player_.b.pos - e.b.pos;
         float dist2 = d.x * d.x + d.y * d.y;
         switch (e.kind) {
@@ -946,7 +974,8 @@ void Game::stepEnemies(float f) {
             break;
         }
         case Goblin: {
-            // provisional (propio): ve al jugador si está cerca y a su altura; lo persigue y le pincha al tenerlo delante
+            // provisional (propio): ve al jugador si está cerca y a su altura; lo persigue y le pincha al tenerlo delante.
+            // El golpe se comprueba en resolveStrikes, como el del jugador.
             const MonsterDef& md = monsterDef(e.kind);
             bool sees = fabsf(d.x) < 150 && fabsf(d.y) < 28;
             if (sees && !e.awake) e.awake = true;
@@ -955,11 +984,11 @@ void Game::stepEnemies(float f) {
                 e.atk.step(f);
                 e.b.vel.x *= 0.6f;
             } else if (e.hurtT <= 0) {
-                if (e.awake && sees) {
+                if (e.awake && (sees || e.summoned)) {
                     e.dir = d.x < 0 ? -1 : 1;
-                    if (fabsf(d.x) < 22 && e.atkCool <= 0 && e.b.onGround) {
+                    if (fabsf(d.x) < 22 && fabsf(d.y) < 28 && e.atkCool <= 0 && e.b.onGround) {
                         const game::AttackScript* sc = game::gameData().attack(md.attack);
-                        if (sc) { e.atk.start(sc, nullptr, e.dir < 0); e.atkDone = false; e.atkCool = showHitboxes ? 0 : 50; monsterSwings++; }
+                        if (sc) { e.atk.start(sc, nullptr, e.dir < 0); e.atkCool = showHitboxes ? 0 : 50; monsterSwings++; }
                         e.b.vel.x = 0;
                     } else e.b.vel.x = fabsf(d.x) < 14 ? 0 : md.speed * e.dir;
                 } else {
@@ -968,57 +997,358 @@ void Game::stepEnemies(float f) {
                     if (e.b.onGround && !level_.solid(ahead, ty) && !level_.platform(ahead, ty)) e.dir = -e.dir;
                 }
                 if (e.b.hitWall && e.b.onGround) {
-                    if (e.awake && sees) e.b.vel.y = -3.2f; else e.dir = -e.dir;   // salta el escalón o se da la vuelta
+                    if (e.awake && (sees || e.summoned)) e.b.vel.y = -3.2f; else e.dir = -e.dir;   // salta el escalón o se da la vuelta
                 }
             }
             e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f);
             e.b.move(level_, f);
-            // su ataque contra el jugador: mismas formas de golpe (attacks.json) y misma prueba que el del jugador
-            if (e.atk.hitting() && !e.atkDone) {
-                e.atk.hitPolys(e.b.pos, mPolys_, mShapes_);
-                for (size_t k = 0; k < mPolys_.size(); k++)
-                    if (game::polyHitsBox(mPolys_[k], pb)) {
-                        const game::HitShape* h = mShapes_[k];
-                        // provisional: el guion da 0–1; falta saber cómo se combina con minDamage/maxDamage del goblin
-                        int dmg = 1 + h->dmgMin + (int)(rnd(dmgRng_) % (unsigned)(h->dmgMax - h->dmgMin + 1));
-                        e.atkDone = true;
-                        if (player_.hurtT <= 0) {
-                            monsterHits++; monsterDmgMin = std::min(monsterDmgMin, (unsigned)dmg); monsterDmgMax = std::max(monsterDmgMax, (unsigned)dmg);
-                        }
-                        hurtPlayer(dmg, e.b.pos.x);
-                        break;
-                    }
-            }
             break;
         }
         case Lurker: case DiveBomber: case Mimic: stepSpecial(e, d, pb, f); if (e.deadT >= 0) continue; break;
+        case GoblinKing: case Dragon: case Worm: stepBoss(e, d, pb, f); break;
         default: break;
         }
-        // golpe del jugador
-        const game::HitShape* hit = nullptr;
-        bool hittable = !(e.kind == Lurker && (e.state == 0 || e.state == 4));   // escondido en el suelo
-        if (hittable && player_.attacking() && e.lastHit != player_.attackId)
-            for (size_t k = 0; k < hitPolys_.size() && !hit; k++)
-                if (game::polyHitsBox(hitPolys_[k], e.b.box())) hit = hitShapes_[k];
-        if (hit) {
-            // daño de la forma que toca (attacks.json); provisional: falta sumar el daño cuerpo a cuerpo del jugador
-            int dmg = hit->dmgMin + (int)(rnd(dmgRng_) % (unsigned)(hit->dmgMax - hit->dmgMin + 1));
-            e.lastHit = player_.attackId; e.hp -= dmg; e.hurtT = 18; hitE_.play(); lastHitDamage = dmg;
-            hitsDealt++; damageDealt += dmg; dmgMinSeen = std::min(dmgMinSeen, (unsigned)dmg); dmgMaxSeen = std::max(dmgMaxSeen, (unsigned)dmg);
-            float kb = 2.2f * std::max(0.5f, hit->knockback);   // escala del empuje: provisional
-            e.b.vel = sf::Vector2f(player_.facingLeft ? -kb : kb, e.kind == Bat ? -0.5f : -1.6f);
-            if (e.kind == Lurker || (e.kind == DiveBomber && e.state == 0)) e.b.vel = {0, 0};   // no se mueven al golpearlos
-            if (e.kind == Goblin) gobHurt_.play();
-            e.atk.stop(); e.awake = true;   // el golpe interrumpe su ataque
-            if (e.hp <= 0) {
-                e.deadT = 0; kills++;
-                if (e.kind == Slime) die_.play(); else if (e.kind == Bat) batHurt_.play();
+        // contacto con el jugador (también un golpe entre bandos, sin forma: la caja del cuerpo)
+        bool contact = e.kind != Lurker && e.kind != DiveBomber && !(e.kind == Mimic && e.state < 2)
+                    && !(e.kind == GoblinKing && e.state == 5) && !(e.kind == Dragon && (e.state == 0 || e.state == 3))
+                    && !(e.kind == Worm && (e.state == 0 || e.state == 4));
+        if (contact && e.deadT < 0 && e.hurtT <= 0 && e.maxDmg > 0 && pb.intersects(e.b.box()))
+            strike(e, player_, e.minDmg + (int)(rnd(dmgRng_) % (unsigned)(e.maxDmg - e.minDmg + 1)), 0);
+    }
+    // invocados por el rey goblin: se añaden al final del frame (no mover el vector mientras se recorre)
+    for (auto& g : pendingSpawn_) { enemies_.push_back(g); spawned[Goblin]++; }
+    pendingSpawn_.clear();
+    stepShots(f);
+    resolveStrikes();
+    for (auto& e : enemies_)
+        if (e.kind >= FirstBoss && e.awake && e.deadT < 0) { bossHpLeft = e.hp; bossFightS += f / 60.f; }
+}
+
+// La lista de entidades: jugador, monstruos y proyectiles. Cada golpe activo (attacks.json) se prueba contra todos los
+// del otro bando, polígono contra caja; cada golpe toca una sola vez a cada objetivo.
+void Game::resolveStrikes() {
+    actors_.clear();
+    actors_.push_back(&player_);
+    for (auto& e : enemies_) actors_.push_back(&e);
+    for (auto& s : shots_) actors_.push_back(&s);
+    actorsMax = std::max(actorsMax, (unsigned)actors_.size());
+    auto hittable = [&](const Actor& t) {
+        if (t.what == 0) return state_ == Playing && player_.hp > 0;
+        if (t.what != 1) return false;   // los proyectiles no se golpean (por ahora)
+        const Enemy& e = (const Enemy&)t;
+        if (e.deadT >= 0) return false;
+        if (e.kind == Lurker && (e.state == 0 || e.state == 4)) return false;   // escondido en el suelo
+        if (e.kind == Worm && e.state == 0) return false;                       // bajo tierra
+        return true;
+    };
+    for (Actor* a : actors_) {
+        if (!a->atk.hitting()) continue;
+        if (a->what == 1 && ((Enemy*)a)->deadT >= 0) continue;
+        if (a->struckSerial != a->atk.serial()) { a->struck.clear(); a->struckSerial = a->atk.serial(); }
+        a->atk.hitPolys(a->b.pos, mPolys_, mShapes_);
+        for (Actor* t : actors_) {
+            if (t == a || t->team == a->team || !hittable(*t)) continue;
+            if (std::find(a->struck.begin(), a->struck.end(), t) != a->struck.end()) continue;
+            for (size_t k = 0; k < mPolys_.size(); k++) {
+                if (!game::polyHitsBox(mPolys_[k], t->b.box())) continue;
+                const game::HitShape* h = mShapes_[k];
+                int dmg = a->atkBonus + h->dmgMin + (int)(rnd(dmgRng_) % (unsigned)(h->dmgMax - h->dmgMin + 1));
+                a->struck.push_back(t);
+                if (a->team == TeamMonster && t->what == 0 && player_.hurtT <= 0) {
+                    monsterHits++; monsterDmgMin = std::min(monsterDmgMin, (unsigned)dmg); monsterDmgMax = std::max(monsterDmgMax, (unsigned)dmg);
+                }
+                strike(*a, *t, dmg, h->knockback);
+                break;
             }
         }
-        // contacto con el jugador
-        bool contact = e.kind != Lurker && e.kind != DiveBomber && !(e.kind == Mimic && e.state < 2);
-        if (contact && e.deadT < 0 && e.hurtT <= 0 && e.maxDmg > 0 && pb.intersects(e.b.box()))
-            hurtPlayer(e.minDmg + (int)(rnd(dmgRng_) % (unsigned)(e.maxDmg - e.minDmg + 1)), e.b.pos.x);
+    }
+}
+
+// Un golpe de un bando a otro, venga de un guion de ataque, de un cuerpo o de un proyectil.
+void Game::strike(Actor& from, Actor& to, int dmg, float knockback) {
+    if (to.what == 0 && player_.hurtT > 0) return;   // invulnerable tras un golpe: no cuenta
+    if (from.team == TeamPlayer) strikesByPlayer++; else strikesByMonsters++;
+    if (to.what == 0) {
+        if (player_.hurtT <= 0 && from.what == 1 && ((Enemy&)from).kind >= FirstBoss) bossHits++;
+        if (player_.hurtT <= 0 && from.what == 2) shotHits++;
+        hurtPlayer(dmg, from.b.pos.x);
+    } else if (to.what == 1) hurtEnemy((Enemy&)to, dmg, to.b.pos.x < from.b.pos.x ? -1.f : 1.f, knockback, from.team == TeamPlayer);
+}
+
+void Game::hurtEnemy(Enemy& e, int dmg, float kbDir, float knockback, bool byPlayer) {
+    e.hp -= dmg; e.hurtT = 18; hitE_.play();
+    if (byPlayer) {
+        lastHitDamage = dmg;
+        hitsDealt++; damageDealt += dmg; dmgMinSeen = std::min(dmgMinSeen, (unsigned)dmg); dmgMaxSeen = std::max(dmgMaxSeen, (unsigned)dmg);
+    }
+    float kb = 2.2f * std::max(0.5f, knockback);   // escala del empuje: provisional
+    sf::Vector2f oldVel = e.b.vel;
+    e.b.vel = sf::Vector2f(kbDir * kb, e.kind == Bat ? -0.5f : -1.6f);
+    if (e.kind == Lurker || (e.kind == DiveBomber && e.state == 0)) e.b.vel = {0, 0};   // no se mueven al golpearlos
+    if (e.kind >= FirstBoss) {
+        // los jefes apenas se mueven al golpearlos y no se les interrumpe (provisional)
+        e.b.vel = e.kind == GoblinKing ? sf::Vector2f(oldVel.x + kbDir * 0.6f, oldVel.y) : oldVel;
+    } else e.atk.stop();   // el golpe interrumpe su ataque
+    if (e.kind == Goblin) gobHurt_.play();
+    e.awake = true;
+    if (e.hp <= 0) {
+        e.deadT = 0; kills++;
+        if (e.kind == Slime) die_.play(); else if (e.kind == Bat) batHurt_.play();
+        if (e.kind >= FirstBoss) {
+            bossesKilled++; bossHpLeft = 0;
+            if (e.kind == Worm) wDeath_.play(); else if (e.kind == GoblinKing) kRoar_.play();
+            LOGI("jefe: %s derrotado en el piso %u tras %.0f s de combate", monsterDef(e.kind).name, floor_, bossFightS);
+        }
+    }
+}
+
+bool Game::bossAlive() const {
+    for (auto& e : enemies_) if (e.kind >= FirstBoss && e.deadT < 0) return true;
+    return false;
+}
+
+// Proyectiles: vuelan en línea recta (el ácido cae un poco), se deshacen contra la roca y golpean al jugador al tocarlo.
+void Game::fire(int kind, sf::Vector2f from, sf::Vector2f vel, int minDmg, int maxDmg) {
+    Shot s; s.kind = kind; s.b.pos = from; s.b.vel = vel; s.b.hw = kind ? 4.f : 3.f; s.b.hh = kind ? 8.f : 6.f;
+    s.minDmg = minDmg; s.maxDmg = maxDmg; s.team = TeamMonster;
+    shots_.push_back(s); shotsFired++;
+}
+
+void Game::stepShots(float f) {
+    const sf::FloatRect pb = player_.b.box();
+    for (auto& s : shots_) {
+        s.life += f; s.anim += f;
+        if (s.kind == 1) s.b.vel.y = std::min(MAXFALL, s.b.vel.y + 0.04f * f);   // el ácido cae (provisional)
+        s.b.pos += s.b.vel * f;
+        int tx = (int)floorf(s.b.pos.x / TILE), ty = (int)floorf((s.b.pos.y - s.b.hh / 2) / TILE);
+        if (level_.solid(tx, ty) || s.life > 300) { s.gone = true; if (s.kind == 1) wAcid_.play(); continue; }
+        if (pb.intersects(s.b.box())) {
+            strike(s, player_, s.minDmg + (int)(rnd(dmgRng_) % (unsigned)(s.maxDmg - s.minDmg + 1)), 0);
+            s.gone = true;
+            if (s.kind == 1) wAcid_.play();
+        }
+    }
+    shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.gone; }), shots_.end());
+}
+
+// Un jefe del acto 1 en un suelo libre cerca de `near` (con sitio para su cuerpo). Lejos del jugador salvo en jefe-*.cfg.
+void Game::spawnBoss(EnemyKind k, sf::Vector2f near) {
+    const MonsterDef& md = monsterDef(k);
+    int needUp = (int)ceilf(md.hh * 2 / TILE) + 1;   // teselas libres encima (el dragón y el gusano, de sobra)
+    float best = 1e9f; sf::Vector2f at = near;
+    for (auto c : level_.floorCells()) {
+        bool room = true;
+        for (int y = 0; y < needUp && room; y++)
+            for (int x = -1; x <= 1 && room; x++) room = !level_.solid(c.x + x, c.y - y);
+        if (!room) continue;
+        sf::Vector2f p(c.x * TILE + 8.f, (c.y + 1) * TILE - 0.01f);
+        sf::Vector2f ds = p - level_.spawn();
+        if (!testBoss && ds.x * ds.x + ds.y * ds.y < 160 * 160) continue;
+        sf::Vector2f dn = p - near;
+        float dd = dn.x * dn.x + dn.y * dn.y;
+        if (dd < best) { best = dd; at = p; }
+    }
+    Enemy e = makeEnemy(k, at);
+    e.dir = at.x < level_.spawn().x ? 1 : -1;
+    enemies_.push_back(e); spawned[k]++;
+    LOGI("jefe: %s en x %.0f y %.0f (piso %u, vida %d) [provisional: dónde sale y su comportamiento son propios]",
+         md.name, at.x, at.y, floor_, md.hp);
+}
+
+// Jefes del acto 1: comportamientos propios por fases (state), provisional. Los nombres de las acciones vienen del PDB
+// (BossGoblinKing::GoblinKingActionType, BossDragon::DragonActionType, BossWorm::Behavior); los tiempos, las
+// velocidades y el daño son míos, a comparar con el original en el PC.
+void Game::stepBoss(Enemy& e, sf::Vector2f d, const sf::FloatRect& pb, float f) {
+    auto dmgR = [&](int a, int b) { return a + (int)(rnd(dmgRng_) % (unsigned)(b - a + 1)); };
+    auto go = [&](int st) { e.state = st; e.stateT = 0; e.atkDone = false; bossActions++; };
+    float dist2 = d.x * d.x + d.y * d.y;
+    e.stateT += f;
+    auto wake = [&]() { if (!e.awake || e.state == 0) { e.awake = true; bossesMet++; bossFightS = 0; LOGI("jefe: %s despierta", monsterDef(e.kind).name); } };
+    switch (e.kind) {
+    case GoblinKing: {
+        // 0 espera, 10 ruge, 1 anda hacia el jugador, 2 se prepara para saltar, 3 salta y pisa, 4 levanta el hacha,
+        // 5 carga, 6 llama goblins, 7 aturdido contra la pared
+        const float SPEED = monsterDef(e.kind).speed;
+        switch (e.state) {
+        case 0:
+            e.b.vel.x = 0;
+            if ((dist2 < 130 * 130 && fabsf(d.y) < 60) || e.hurtT > 0) { wake(); go(10); kRoar_.play(); }
+            break;
+        case 10: e.b.vel.x = 0; if (e.stateT >= 50) go(1); break;
+        case 1: {
+            e.dir = d.x < 0 ? -1 : 1;
+            e.b.vel.x = fabsf(d.x) < 10 ? 0 : SPEED * e.dir;
+            if (e.b.hitWall && e.b.onGround) e.b.vel.y = -3.4f;
+            if (e.stateT >= 50 + (e.anim - floorf(e.anim / 40) * 40) && e.b.onGround) {
+                unsigned r = rnd(dmgRng_) % 100;
+                unsigned minions = 0;
+                for (auto& o : enemies_) minions += o.summoned && o.deadT < 0;
+                bool nearP = fabsf(d.x) < 64;
+                if (r < 20 && minions < 3) go(6);
+                else if (nearP ? r < 65 : r < 50) { go(2); }
+                else { go(4); kAxe_.play(); }
+            }
+            break;
+        }
+        case 2: e.b.vel.x = 0; e.dir = d.x < 0 ? -1 : 1; if (e.stateT >= 18) { go(3); e.b.vel = sf::Vector2f(e.dir * 1.8f, -3.9f); e.b.onGround = false; kLeap_.play(); } break;
+        case 3:
+            if (e.b.onGround && e.stateT > 5) {
+                kStomp_.play();
+                // pisotón: daña al jugador si está en el suelo cerca
+                if (player_.b.onGround && fabsf(d.x) < 44 && fabsf(d.y) < 20) strike(e, player_, dmgR(6, 10), 0);
+                go(1);
+            }
+            break;
+        case 4: e.b.vel.x = 0; e.dir = d.x < 0 ? -1 : 1; if (e.stateT >= 30) { go(5); kDash_.play(); } break;
+        case 5: {
+            e.b.vel.x = 3.0f * e.dir;
+            sf::FloatRect hb = e.b.box(); hb.left -= 4; hb.width += 8;
+            if (!e.atkDone && pb.intersects(hb)) { e.atkDone = true; strike(e, player_, dmgR(8, 12), 0); }
+            if (e.b.hitWall) { go(7); e.b.vel.x = -e.dir * 1.2f; kStomp_.play(); }
+            else if (e.stateT >= 55) go(1);
+            break;
+        }
+        case 6:
+            e.b.vel.x = 0;
+            if (e.stateT >= 20 && !e.atkDone) {
+                e.atkDone = true; kRoar_.play();
+                for (int side = -1; side <= 1; side += 2) {
+                    sf::Vector2f p = e.b.pos + sf::Vector2f(side * 20.f, 0);
+                    if (level_.solid((int)floorf(p.x / TILE), (int)floorf((p.y - 8) / TILE))) continue;
+                    Enemy g = makeEnemy(Goblin, p); g.awake = true; g.summoned = true; g.dir = side;
+                    g.b.vel = sf::Vector2f(side * 1.0f, -2.0f);
+                    pendingSpawn_.push_back(g); summons++;
+                }
+            }
+            if (e.stateT >= 50) go(1);
+            break;
+        case 7: e.b.vel.x *= 0.85f; if (e.stateT >= 40) go(1); break;
+        }
+        e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f);
+        e.b.move(level_, f);
+        break;
+    }
+    case Dragon: {
+        // 0 duerme, 10 despierta y alza el vuelo, 1 vuela junto al jugador, 2 escupe fuego, 3 se lanza en picado,
+        // 4 aturdido en el suelo
+        auto toward = [&](sf::Vector2f target, float maxSp, float acc) {
+            sf::Vector2f t = target - e.b.pos;
+            float l = sqrtf(t.x * t.x + t.y * t.y) + 0.001f;
+            e.b.vel += t / l * (acc * f);
+            float sp = sqrtf(e.b.vel.x * e.b.vel.x + e.b.vel.y * e.b.vel.y);
+            if (sp > maxSp) e.b.vel *= maxSp / sp;
+        };
+        switch (e.state) {
+        case 0:
+            e.b.vel.x = 0; e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f);
+            e.t += f; if (e.t > 110) { e.t = 0; if (dist2 < 300 * 300) dSnore_.play(); }
+            if (dist2 < 80 * 80 || e.hurtT > 0) { wake(); go(10); dFlap_.play(); }
+            break;
+        case 10: e.b.vel = sf::Vector2f(0, -1.0f); if (e.stateT >= 30) go(1); break;
+        case 1: {
+            e.dir = d.x < 0 ? -1 : 1;
+            float side = e.b.pos.x < player_.b.pos.x ? -1.f : 1.f;
+            toward(player_.b.pos + sf::Vector2f(side * 60, -56 + sinf(e.anim * 0.05f) * 8), 1.4f, 0.06f);
+            e.t += f; if (e.t > 40) { e.t = 0; if (dist2 < 300 * 300) dFlap_.play(); }
+            if (e.stateT >= 110) {
+                bool below = d.y > 20 && d.y < 150 && fabsf(d.x) < 120;
+                if (below && rnd(dmgRng_) % 100 < 45) { go(3); e.aim = player_.b.pos; dDive_.play(); }
+                else go(2);
+            }
+            break;
+        }
+        case 2: {
+            e.dir = d.x < 0 ? -1 : 1;
+            e.b.vel *= powf(0.9f, f);
+            int shotsDue = (e.stateT >= 20) + (e.stateT >= 35) + (e.stateT >= 50);
+            if (shotsDue > (int)e.t2) {
+                e.t2 = (float)shotsDue;
+                sf::Vector2f mouth = e.b.pos + sf::Vector2f(e.dir * 12.f, -14.f);
+                sf::Vector2f to = player_.b.pos - sf::Vector2f(0, 7) - mouth;
+                float l = sqrtf(to.x * to.x + to.y * to.y) + 0.001f;
+                fire(0, mouth, to / l * 2.2f, 5, 8); dFire_.play();
+            }
+            if (e.stateT >= 70) { e.t2 = 0; go(1); }
+            break;
+        }
+        case 3: {
+            if (e.stateT < 12) e.b.vel = sf::Vector2f(0, -0.6f);   // toma impulso
+            else {
+                sf::Vector2f t = e.aim - e.b.pos;
+                float l = sqrtf(t.x * t.x + t.y * t.y) + 0.001f;
+                e.b.vel = t / l * 3.4f;
+                if (l < 4) e.b.vel.y = 3.4f;
+            }
+            e.dir = e.b.vel.x < 0 ? -1 : 1;
+            if (!e.atkDone && pb.intersects(e.b.box())) { e.atkDone = true; strike(e, player_, dmgR(6, 10), 0); }
+            if (e.stateT > 12 && (e.b.onGround || e.b.hitWall || e.stateT > 80)) { go(4); dDiveEnd_.play(); }
+            break;
+        }
+        case 4:
+            e.b.vel.x *= 0.85f; e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f);
+            if (e.stateT >= 60) { go(1); e.b.vel.y = -2.0f; dFlap_.play(); }
+            break;
+        }
+        e.b.move(level_, f);
+        break;
+    }
+    case Worm: {
+        // 0 bajo tierra, 1 ronda junto al jugador (atraviesa la roca), 2 escupe ácido, 3 se prepara, 4 embiste
+        auto steer = [&](sf::Vector2f target, float sp, float turn) {
+            sf::Vector2f t = target - e.b.pos;
+            float l = sqrtf(t.x * t.x + t.y * t.y) + 0.001f;
+            sf::Vector2f want = t / l * sp;
+            e.b.vel += (want - e.b.vel) * std::min(1.f, turn * f);
+        };
+        switch (e.state) {
+        case 0:
+            e.b.vel = {0, 0};
+            if (dist2 < 140 * 140 || e.hurtT > 0) { wake(); go(1); wScream_.play(); e.b.vel = sf::Vector2f(0, -1.5f); }
+            break;
+        case 1:
+            steer(player_.b.pos + sf::Vector2f(cosf(e.anim * 0.02f) * 70, -30 + sinf(e.anim * 0.027f) * 34), 1.7f, 0.05f);
+            if (e.stateT >= 150) go(2);
+            break;
+        case 2: {
+            steer(player_.b.pos + sf::Vector2f(e.b.pos.x < player_.b.pos.x ? -70.f : 70.f, -50), 0.5f, 0.05f);
+            int due = (e.stateT >= 20) + (e.stateT >= 40) + (e.stateT >= 60);
+            if (due > (int)e.t2) {
+                e.t2 = (float)due;
+                sf::Vector2f mouth = e.b.pos - sf::Vector2f(0, 9);
+                sf::Vector2f to = player_.b.pos - sf::Vector2f(0, 7) - mouth;
+                float l = sqrtf(to.x * to.x + to.y * to.y) + 0.001f;
+                fire(1, mouth, to / l * 2.0f, 4, 7); wSpit_.play();
+            }
+            if (e.stateT >= 80) { e.t2 = 0; go(3); }
+            break;
+        }
+        case 3: e.b.vel *= powf(0.85f, f); e.aim = player_.b.pos - sf::Vector2f(0, 4); if (e.stateT >= 20) { go(4); wScream_.play(); } break;
+        case 4: {
+            sf::Vector2f t = e.aim - e.b.pos;
+            float l = sqrtf(t.x * t.x + t.y * t.y) + 0.001f;
+            if (e.stateT < 2 || l > 6) e.b.vel = t / l * 3.4f;
+            if (!e.atkDone && pb.intersects(e.b.box())) { e.atkDone = true; strike(e, player_, dmgR(8, 12), 0); }
+            if (e.stateT >= 45) go(1);
+            break;
+        }
+        }
+        e.dir = e.b.vel.x < 0 ? -1 : 1;
+        e.b.pos += e.b.vel * f;   // atraviesa la roca: sin colisiones
+        e.b.pos.x = std::max(16.f, std::min(level_.w() * TILE - 16.f, e.b.pos.x));
+        e.b.pos.y = std::max(40.f, std::min(level_.h() * TILE - 8.f, e.b.pos.y));
+        if (e.state != 0) {
+            // cuerpo: la cabeza deja un rastro cada 2 px; los segmentos van sobre él
+            if (e.trail.empty()) e.trail.push_back(e.b.pos);
+            sf::Vector2f dl = e.b.pos - e.trail.front();
+            if (dl.x * dl.x + dl.y * dl.y >= 4) { e.trail.insert(e.trail.begin(), e.b.pos); if (e.trail.size() > 80) e.trail.pop_back(); }
+            for (size_t i = 6; i < e.trail.size(); i += 6) {   // los segmentos también hacen daño al tocarlos
+                sf::FloatRect sb(e.trail[i].x - 6, e.trail[i].y - 15, 12, 12);
+                if (e.hurtT <= 0 && pb.intersects(sb)) { strike(e, player_, dmgR(3, 5), 0); break; }
+            }
+        }
+        break;
+    }
+    default: break;
     }
 }
 
@@ -1094,8 +1424,69 @@ void Game::drawEnemies() {
             else if (fabsf(e.b.vel.x) > 0.05f) drawFrame(window, tex(a.gobWalk, e.pal), 16, 17, (int)(e.anim / 5) % 8, e.b.pos, flip, c);
             else drawFrame(window, tex(a.gobStand, e.pal), 16, 17, 0, e.b.pos, flip, c);
             break;
+        case GoblinKing: case Dragon: case Worm: drawBoss(e, c); break;
         default: break;
         }
+    }
+    // proyectiles: bola de fuego pequeña (8×8, 4 fotogramas) y ácido del gusano (16×16, 4)
+    for (auto& s : shots_) {
+        float deg = atan2f(s.b.vel.y, s.b.vel.x) * 57.29578f;
+        const sf::Texture& t = s.kind ? a.wSpit : a.fireball;
+        int fw = s.kind ? 16 : 8;
+        int cols = std::max(1u, t.getSize().x / fw);
+        sf::Sprite sp(t, sf::IntRect(((int)(s.anim / 4) % cols) * fw, 0, fw, fw));
+        sp.setOrigin(fw / 2.f, fw / 2.f); sp.setPosition(roundf(s.b.pos.x), roundf(s.b.pos.y - s.b.hh / 2)); sp.setRotation(deg);
+        window.draw(sp);
+    }
+}
+
+// Jefes. Rey goblin: hojas de 32×16 (el cuerpo a la izquierda, el hacha a la derecha: origen en x 12, provisional).
+// Dragón: 48×48, pies en y 45 (dormido y muerto, 39). Gusano: cabeza y cuerpo son hojas de 16×16 fotogramas de 32×32;
+// falta saber cómo se ordenan, así que por ahora se usa el primero y se gira (provisional).
+void Game::drawBoss(const Enemy& e, sf::Color c) {
+    Assets& a = assets();
+    bool flip = e.dir < 0;
+    switch (e.kind) {
+    case GoblinKing: {
+        auto k = [&](const sf::Texture& t, int fr) { drawFrame(window, tex(t, e.pal), 32, 16, fr, e.b.pos, flip, c, 12, 16); };
+        if (e.deadT >= 0) k(a.kDead, 0);
+        else if (e.state == 7 || (e.hurtT > 0 && e.state != 5 && e.state != 3)) drawFrame(window, tex(a.kHurt, e.pal), 28, 19, 0, e.b.pos, flip, c, 12, 19);
+        else if (e.state == 10 || e.state == 6) k(a.kRoar, (int)(e.stateT / 8) % 2);
+        else if (e.state == 2) k(a.kPrepHop, 0);
+        else if (e.state == 3) k(a.kJump, e.b.vel.y < 0 ? 0 : 1);
+        else if (e.state == 4) k(a.kChargeAtk, 0);
+        else if (e.state == 5) k(a.kChargeAtk, 1 + (int)(e.anim / 4) % 3);
+        else if (e.state == 1 && fabsf(e.b.vel.x) > 0.05f) k(a.kWalk, (int)(e.anim / 6) % 4);
+        else k(a.kStand, 0);
+        break;
+    }
+    case Dragon: {
+        auto dr = [&](const sf::Texture& t, int fr, float oy) { drawFrame(window, tex(t, e.pal), 48, 48, fr, e.b.pos, flip, c, 24, oy); };
+        if (e.deadT >= 0) dr(a.dDead, 0, 39);
+        else if (e.state == 0) dr(a.dSleep, 0, 39);
+        else if (e.hurtT > 0 && e.state == 1) dr(a.dHurt, 0, 45);
+        else if (e.state == 10) dr(a.dLaunch, std::min(3, (int)(e.stateT / 8)), 45);
+        else if (e.state == 2) dr(a.dSpit, std::min(4, (int)(e.stateT / 14)), 45);
+        else if (e.state == 3) dr(a.dDive, (int)(e.anim / 4) % 4, 45);
+        else if (e.state == 4) dr(a.dFall, std::min(3, (int)(e.stateT / 6)), 45);
+        else dr(a.dFly, (int)(e.anim / 6) % 4, 45);
+        break;
+    }
+    case Worm: {
+        if (e.state == 0 && e.deadT < 0) break;   // bajo tierra: no se ve
+        auto part = [&](const sf::Texture& t, sf::Vector2f at, float deg) {
+            sf::Sprite sp(tex(t, e.pal), sf::IntRect(0, 0, 32, 32));
+            sp.setOrigin(16, 16); sp.setPosition(roundf(at.x), roundf(at.y - 9)); sp.setRotation(deg); sp.setColor(c);
+            window.draw(sp);
+        };
+        for (size_t i = (e.trail.size() - 1) / 6 * 6; i >= 6 && i < e.trail.size(); i -= 6) {
+            sf::Vector2f dv = e.trail[i - 6] - e.trail[i];
+            part(a.wBody, e.trail[i], atan2f(dv.y, dv.x) * 57.29578f);
+        }
+        part(a.wHead, e.b.pos, atan2f(e.b.vel.y, e.b.vel.x) * 57.29578f);
+        break;
+    }
+    default: break;
     }
 }
 
@@ -1159,7 +1550,14 @@ bool Game::init(bool ap) {
                                         "sfx/player/swing_weapon1.wav", "sfx/player/blade_hit1.wav", "sfx/player/hurt1.wav",
                                         "sfx/enemy/act1/slime_death.wav", "sfx/enemy/act1/bat_hurt.wav",
                                         "sfx/enemy/act1/lurker_chomp1.wav", "sfx/enemy/act1/ceiling_bomber_explode1.wav",
-                                        "sfx/enemy/misc/mimic_awaken1.wav", "sfx/enemy/act1/goblin_hurt.wav"});
+                                        "sfx/enemy/misc/mimic_awaken1.wav", "sfx/enemy/act1/goblin_hurt.wav",
+                                        "sfx/enemy/act1/goblin_king_roar1.wav", "sfx/enemy/act1/goblin_king_stomp1.wav",
+                                        "sfx/enemy/act1/goblin_king_dash1.wav", "sfx/enemy/act1/goblin_king_leap1.wav",
+                                        "sfx/enemy/act1/goblin_king_raise_axe.wav", "sfx/enemy/act1/dragon_fireball1.wav",
+                                        "sfx/enemy/act1/dragon_dive_start.wav", "sfx/enemy/act1/dragon_dive_end.wav",
+                                        "sfx/enemy/act1/dragon_wing_flap.wav", "sfx/enemy/act1/dragon_snore_inhale.wav",
+                                        "sfx/enemy/act1/worm_scream.wav", "sfx/enemy/act1/worm_acid_spit.wav",
+                                        "sfx/enemy/act1/worm_acid_hit.wav", "sfx/enemy/act1/worm_death.wav"});
     startRoomsLoad();
     g_floorMaker.start();
     g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
@@ -1179,7 +1577,21 @@ bool Game::bindResources() {
         {&Game::sLurk_, &Game::lurk_, "sfx/enemy/act1/lurker_chomp1.wav"},
         {&Game::sBoom_, &Game::boom_, "sfx/enemy/act1/ceiling_bomber_explode1.wav"},
         {&Game::sMimic_, &Game::mimicS_, "sfx/enemy/misc/mimic_awaken1.wav"},
-        {&Game::sGobHurt_, &Game::gobHurt_, "sfx/enemy/act1/goblin_hurt.wav"}};
+        {&Game::sGobHurt_, &Game::gobHurt_, "sfx/enemy/act1/goblin_hurt.wav"},
+        {&Game::sKRoar_, &Game::kRoar_, "sfx/enemy/act1/goblin_king_roar1.wav"},
+        {&Game::sKStomp_, &Game::kStomp_, "sfx/enemy/act1/goblin_king_stomp1.wav"},
+        {&Game::sKDash_, &Game::kDash_, "sfx/enemy/act1/goblin_king_dash1.wav"},
+        {&Game::sKLeap_, &Game::kLeap_, "sfx/enemy/act1/goblin_king_leap1.wav"},
+        {&Game::sKAxe_, &Game::kAxe_, "sfx/enemy/act1/goblin_king_raise_axe.wav"},
+        {&Game::sDFire_, &Game::dFire_, "sfx/enemy/act1/dragon_fireball1.wav"},
+        {&Game::sDDive_, &Game::dDive_, "sfx/enemy/act1/dragon_dive_start.wav"},
+        {&Game::sDDiveEnd_, &Game::dDiveEnd_, "sfx/enemy/act1/dragon_dive_end.wav"},
+        {&Game::sDFlap_, &Game::dFlap_, "sfx/enemy/act1/dragon_wing_flap.wav"},
+        {&Game::sDSnore_, &Game::dSnore_, "sfx/enemy/act1/dragon_snore_inhale.wav"},
+        {&Game::sWScream_, &Game::wScream_, "sfx/enemy/act1/worm_scream.wav"},
+        {&Game::sWSpit_, &Game::wSpit_, "sfx/enemy/act1/worm_acid_spit.wav"},
+        {&Game::sWAcid_, &Game::wAcid_, "sfx/enemy/act1/worm_acid_hit.wav"},
+        {&Game::sWDeath_, &Game::wDeath_, "sfx/enemy/act1/worm_death.wav"}};
     bool late = res::idle();
     bool all = assets().bind(late);
     for (auto& k : kSnd) {
@@ -1215,8 +1627,7 @@ void Game::newFloor() {
             sf::Vector2f p = level_.spawn() + sf::Vector2f(dx, -0.01f);
             if (level_.solid((int)floorf(p.x / TILE), (int)floorf((p.y - 8) / TILE))) return;
             const MonsterDef& md = monsterDef(k);
-            Enemy e; e.kind = k; e.b.pos = p; e.dir = dx < 0 ? 1 : -1; e.hp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh;
-            e.minDmg = md.minDmg; e.maxDmg = md.maxDmg; e.awake = true;
+            Enemy e = makeEnemy(k, p); e.dir = dx < 0 ? 1 : -1; e.awake = true;
             if (k == DiveBomber) {
                 int cx = (int)floorf(p.x / TILE), y = (int)floorf((p.y - 1) / TILE);
                 while (y > 0 && !level_.solid(cx, y - 1)) y--;
@@ -1228,6 +1639,11 @@ void Game::newFloor() {
         };
         put(Goblin, 36); put(Mimic, 72); put(Slime, -30); put(Lurker, 0); put(DiveBomber, 0);
     }
+    // Jefe del acto 1 (provisional: el piso y el sitio son míos): cada tercer piso, junto a la salida, que queda cerrada
+    // hasta derrotarlo; se turnan rey goblin, dragón y gusano. jefe-*.cfg: el elegido, en el piso 1 junto al jugador.
+    shots_.clear(); pendingSpawn_.clear();
+    if (testBoss && floor_ == 1) spawnBoss((EnemyKind)(FirstBoss + testBoss - 1), level_.spawn() + sf::Vector2f(90, 0));
+    else if (floor_ % 3 == 0) spawnBoss((EnemyKind)(FirstBoss + (floor_ / 3 - 1) % 3), level_.exit());
     prepareVariants();
     floorT_ = 0;
     uint64_t t1 = logNowUs();
@@ -1292,6 +1708,19 @@ void Game::frame(float dt) {
         pad.jump = x; pad.attack = sf::Joystick::isButtonPressed(0, attackButton);   // config.ini [mando] atacar
         bool manual = pad.left || pad.right || pad.jump || pad.attack || pad.down;
         if (autoplay && !manual) pad = bot.drive(level_, player_, enemies_, f);
+        if (autoplay && !manual && testBoss) {
+            // jefe-*.cfg: el piloto va a por el jefe despierto y le golpea (para verlo pelear)
+            for (auto& e : enemies_) {
+                if (e.kind < FirstBoss || e.deadT >= 0 || !e.awake || e.state == 0) continue;
+                float dx = e.b.pos.x - player_.b.pos.x, dy = e.b.pos.y - player_.b.pos.y;
+                pad = Pad();
+                if (fabsf(dx) > 18) { pad.left = dx < 0; pad.right = dx > 0; }
+                else if ((dx < 0) != player_.facingLeft) { pad.left = dx < 0; pad.right = dx > 0; }
+                pad.jump = player_.b.onGround && (player_.b.hitWall || dy < -24) && !prevAttackTest_;
+                if (fabsf(dx) < 28 && fabsf(dy) < 40) pad.attack = !prevAttackTest_;
+                break;
+            }
+        }
         if (autoplay && !manual && showHitboxes) pad.attack = !prevAttackTest_;   // cajas: golpe continuo, para verlo
         if (autoplay && !manual && showHitboxes && floorT_ < 30) pad = Pad();       // cajas: quieto 30 s junto a los goblins
         prevAttackTest_ = pad.attack;
@@ -1315,9 +1744,10 @@ void Game::frame(float dt) {
             player_.b.pos = back ? level_.spawn() : level_.exit();
             player_.b.vel = sf::Vector2f(0, 0); player_.climbing = false;
             if (back) bot.plan(level_, player_.b.pos, level_.exit());
+            if (tourDue && bossAlive()) floorT_ = 0;   // salida cerrada por el jefe: volver a probar al cabo de tourSecs
         }
         sf::Vector2f d = player_.b.pos - level_.exit();
-        if (fabsf(d.x) < 10 && fabsf(d.y) < 16) {
+        if (fabsf(d.x) < 10 && fabsf(d.y) < 16 && !bossAlive()) {   // con el jefe vivo, la salida está cerrada
             floorsCleared++;
             LOGI("partida: piso %u superado en %.1f s, vida %d/%d, bajas %u, golpes %u", floor_, floorT_, player_.hp,
                  player_.maxHp, kills, hitsTaken);
@@ -1326,7 +1756,7 @@ void Game::frame(float dt) {
             player_.hp = hp;
         }
         if (start && !prevStart_) newFloor();
-        if (autoplay && bot.stuckFloor >= 6) {
+        if (autoplay && bot.stuckFloor >= 6 && !(testBoss && bossAlive())) {   // jefe-*.cfg: no abandonar al jefe
             LOGI("[piloto] piso %u abandonado tras %u atascos (fallo del piloto o del generador provisional)", floor_, bot.stuckFloor);
             int hp = player_.hp; newFloor(); player_.hp = hp;
         }
@@ -1361,7 +1791,8 @@ void Game::frame(float dt) {
         sf::FloatRect vr(cx - 240, cy - 136, 480, 272);
         level_.drawLayers(window, vr, 0, 3);
         level_.drawSpikes(window, vr);
-        drawFrame(window, assets().exitDoor, 16, 16, (int)(floorT_ * 8) % 2, level_.exit(), false);
+        drawFrame(window, assets().exitDoor, 16, 16, (int)(floorT_ * 8) % 2, level_.exit(), false,
+                  bossAlive() ? sf::Color(255, 90, 90) : sf::Color::White);   // roja: cerrada hasta derrotar al jefe
         drawEnemies();
         player_.draw(window);
         if (showHitboxes) drawHitboxes();
@@ -1376,6 +1807,25 @@ void Game::frame(float dt) {
             float frac = std::max(0, player_.hp) / (float)player_.maxHp;
             sf::RectangleShape bar(sf::Vector2f(54 * frac, 7)); bar.setPosition(6, 6); bar.setFillColor(sf::Color(220, 40, 50));
             window.draw(bar);
+        }
+        // vida del jefe: barra abajo, con su nombre
+        for (auto& e : enemies_) {
+            if (e.kind < FirstBoss || e.deadT >= 0 || !e.awake || e.state == 0) continue;
+            sf::RectangleShape back(sf::Vector2f(200, 5)); back.setPosition(140, 258);
+            back.setFillColor(sf::Color(40, 20, 25)); back.setOutlineColor(sf::Color(10, 5, 5)); back.setOutlineThickness(1);
+            window.draw(back);
+            sf::RectangleShape bar(sf::Vector2f(200 * std::max(0, e.hp) / (float)e.maxHp, 5)); bar.setPosition(140, 258);
+            bar.setFillColor(sf::Color(200, 60, 40)); window.draw(bar);
+            // la fuente (Tiny_04b) no tiene letras con tilde: el nombre, sin ellas
+            std::string nm;
+            for (const char* c = monsterDef(e.kind).name; *c; c++) {
+                if ((uint8_t)c[0] == 0xC3 && c[1]) { c++; uint8_t u = (uint8_t)*c; nm += u == 0xA1 ? 'a' : u == 0xA9 ? 'e' : u == 0xAD ? 'i' : u == 0xB3 ? 'o' : u == 0xBA ? 'u' : u == 0xB1 ? 'n' : '?'; }
+                else nm += *c;
+            }
+            text_.setString(nm); text_.setFillColor(sf::Color(230, 210, 160));
+            sf::FloatRect tb = text_.getLocalBounds(); text_.setOrigin(roundf(tb.left + tb.width / 2), 0); text_.setPosition(240, 247);
+            window.draw(text_);
+            break;
         }
         // minimapa (RenderTexture): esquina superior derecha, con el jugador y la salida encima
         if (showMinimap && minimapOk_) {

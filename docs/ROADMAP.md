@@ -55,8 +55,11 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
    ✅ 088–089: combate desde `attacks.json` (el golpe del caballero con la espada: postura, sprite, formas de golpe y daño).
    ✅ 090–093: monstruos por tabla (`kMonsters`) y el goblin ataca con `goblin-stab` por el mismo camino.
    ✅ 094–097: colores desde `palettes.json` (preparados en el núcleo 1) y acechador, bombardero y mimo (provisionales).
-   Siguiente: ver el mimo despierto y los colores del limo y el murciélago; el jugador en la misma lista que los monstruos;
-   jefes del acto 1 (rey goblin, gusano, dragón).
+   ✅ 098–102: **jugador, monstruos y proyectiles en una sola lista de entidades** (base común `Actor`: cuerpo, vida,
+   bando y golpe) con un solo bucle de golpes entre bandos; **jefes del acto 1** (rey goblin, dragón, gusano), con
+   proyectiles, cada tercer piso junto a la salida, que queda cerrada hasta derrotarlos (todo provisional).
+   Siguiente: comparar los jefes con el PC (vida, tiempos, dónde salen); ver el mimo despierto y los colores del limo y
+   el murciélago; el orden de los 256 fotogramas del gusano.
 4. `Config` e `Input` sobre el lector de `.ini`.
 5. `Client` sin red, Steam ni ImGui → **título y `MainMenu` originales**.
 
@@ -67,13 +70,13 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - Hito: primer piso recorrible con el aspecto y el ritmo del original.
 
 ## Fase 4 — Combate ⬜ (motor propio)
-- Armas, proyectiles y hechizos desde `attacks.json`; jugador y monstruos en una sola lista de entidades.
+- Armas, proyectiles y hechizos desde `attacks.json`. ✅ Jugador, monstruos y proyectiles en una sola lista (098).
 - Monstruos del acto 1 con sus valores medidos y sus variantes de color (`palettes.json`).
 - Hito: **primer piso jugable y fiel**, medido en la .48 y comparado con el PC.
 
 ## Fase 5 — Contenido ⬜
 - Objetos, inventario, `PlayerMenu`, tienda, santuarios, afinidades.
-- Jefes (`BossFinal`, `BossWorm`…), resto de actos, guardado.
+- Jefes del resto de actos (🟡 los del acto 1, provisionales, 098–102), resto de actos, guardado.
 
 ## Fase 6 — Rendimiento e hilos ⬜
 - **Orden decidido (18-12-2026):** relojes al máximo (444/222/222/166) mientras se completa el juego. Primero, que la
@@ -91,8 +94,10 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
   `dxt-*.cfg`: texturas en DXT5. `recursos-*.cfg`: prueba de carga de grupos del ResourceManager. `acto-*.cfg`: carga
   del acto 1 completo.
   `subida-*.cfg`: ms de subida a la GPU por frame. `cajas-*.cfg`: formas de golpe y cajas visibles (golpe continuo).
-  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  `jefe-*.cfg`: el jefe 1 (rey goblin), 2 (dragón) o 3 (gusano) en el piso 1, y el piloto va a por él.
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Hito 3: el jugador en la lista de entidades y los jefes del acto 1 (rey goblin, gusano, dragón).
-2. Comparar en el PC la duración del golpe y el empuje (lo provisional de [MOTOR](MOTOR.md)).
+1. Comparar en el PC lo provisional de [MOTOR](MOTOR.md): duración del golpe y empuje, goblin, monstruos nuevos y jefes.
+2. Fase 4: más armas y clases (pícaro, mago…) desde `attacks.json`, con proyectiles del jugador.
+3. Fase 5: objetos, inventario y tienda.

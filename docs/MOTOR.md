@@ -25,8 +25,10 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
     refleja en x.
 - **Colisiones**: los cuerpos contra las teselas ya están (`Body::move`). Los golpes se comprueban como **polígono contra
   caja** con ejes separadores (SAT). Más adelante habrá una rejilla espacial para entidades contra entidades.
-- **Entidades** (siguiente paso): una lista única con cuerpo, vida, bando, ataques y comportamiento. Jugador, monstruos y
-  proyectiles comparten el mismo bucle de lógica a 60 Hz.
+- **Entidades** (✅ 098): base común `Actor` (cuerpo, vida, bando, golpe en curso, a quién ha tocado ya ese golpe).
+  `Player`, `Enemy` y `Shot` (proyectil) heredan de ella; cada frame van todos a una lista (`Game::actors_`) y
+  `resolveStrikes` prueba cada golpe activo contra todos los del otro bando (polígono contra caja). Los golpes por
+  contacto y los proyectiles pasan por la misma función (`strike`), que reparte el daño al jugador o al monstruo.
 - **Comportamientos** de los monstruos: diseño propio con los valores documentados, comparado a ojo con el original.
 
 ## Interpretaciones provisionales (a comparar con el original)
@@ -60,4 +62,20 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
    - bombardero (vida 3, daño 4–8): cuelga del techo; si el jugador pasa por debajo (140 px), cae y explota (radio 26 px);
    - mimo (vida 20, daño 4–8 al tocar): cofre que despierta a menos de 30 px o al golpearlo, se transforma (35 frames) y
      salta hacia el jugador.
-5. Más armas y clases (pícaro, mago…), proyectiles; el jugador en la lista de entidades.
+5. ✅ (builds 098–102) **Lista de entidades** (ver «Piezas») y **jefes del acto 1**. Todo provisional menos los nombres:
+   las acciones de cada jefe vienen de los enums del PDB (`GoblinKingActionType`, `DragonActionType`, `BossWorm::Behavior`);
+   vida, tiempos, velocidades, daño y dónde salen son míos.
+   - **Dónde:** cada tercer piso, en un suelo libre cerca de la salida; la salida queda cerrada (roja) hasta derrotarlo.
+     Se turnan rey goblin, dragón y gusano. Barra de vida abajo con su nombre.
+   - **Rey goblin** (vida 80, contacto 3–5): ruge al ver al jugador; anda hacia él; salta y pisa (6–10 si el jugador está
+     en el suelo a menos de 44 px); levanta el hacha y carga (8–12; contra la pared queda aturdido 40 frames); llama a
+     2 goblins (máx. 3 vivos). Sprites de 32×16 con el cuerpo a la izquierda: origen en x 12.
+   - **Dragón** (vida 90, contacto 3–5): duerme (ronca); despierta a 80 px o al golpearlo; vuela a 60 px del jugador y
+     56 por encima; escupe 3 bolas de fuego (5–8, `projectiles/fireball_small.png`) o se lanza en picado (6–10) y queda
+     aturdido en el suelo 60 frames, que es cuando se le alcanza con la espada.
+   - **Gusano** (vida 110, cabeza 6–10, cuerpo 3–5): bajo tierra hasta 140 px; atraviesa la roca; ronda, escupe 3 bolas
+     de ácido que caen (4–7) y embiste (8–12). El cuerpo son segmentos sobre el rastro de la cabeza; las hojas de 256
+     fotogramas de 32×32 aún no sé cómo se ordenan, así que se usa el primero girado.
+   - **Pendiente de comparar en el PC:** todo lo anterior; qué bola de fuego usa el dragón; si el gusano tiene cuerpo
+     golpeable; en qué piso del acto sale el jefe.
+6. Más armas y clases (pícaro, mago…), proyectiles del jugador.

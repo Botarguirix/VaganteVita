@@ -4,6 +4,26 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Lista de entidades y jefes del acto 1 (builds 098–102)
+- **Lista de entidades:** jugador, monstruos y proyectiles tienen una base común (`Actor`: cuerpo, vida, bando, golpe en
+  curso). Cada frame van a una sola lista y un único bucle resuelve los golpes entre bandos; el del jugador y el del
+  goblin ya no tienen código aparte. Un golpe toca una vez a cada objetivo (`Attack::serial`).
+- **Jefes del acto 1**, con sus sprites y sonidos y todo provisional (vida, tiempos, daño, dónde salen):
+  - rey goblin: ruge, anda, salta y pisa, carga con el hacha, llama goblins;
+  - dragón: duerme, vuela, escupe bolas de fuego y se lanza en picado;
+  - gusano: sale de la roca, la atraviesa, escupe ácido y embiste.
+  - Salen cada tercer piso junto a la salida, que queda cerrada (roja) hasta derrotarlos. Barra de vida con su nombre.
+- **Proyectiles** (`Shot`) en la misma lista: bola de fuego y ácido.
+- **Pruebas:** `JEFE=1|2|3 tools/jugar.sh` pone el jefe en el piso 1 y el piloto va a por él.
+- **Arreglos por el camino:** la fuente no tiene tildes (el nombre del jefe, sin ellas); el piloto ya no abandona el
+  piso con el jefe vivo en `jefe-*.cfg`; el recorrido no reintenta la salida cerrada en cada frame.
+- **Medido en la .48** (todo a 60 fps, frame máx. 17–20 ms como antes):
+  - 098 rey goblin: llama 2 goblins, 10 aciertos, muere a los 18 s de combate;
+  - 099 dragón: 15 bolas de fuego, 5 aciertos; solo se le alcanza tras el picado;
+  - 100 gusano: atraviesa la roca con su cuerpo; mata al jugador a los 28 s; la partida vuelve a empezar bien;
+  - 101–102 recorrido normal: el goblin y el jugador golpean por el bucle común; el rey sale en el piso 3, la salida
+    queda cerrada y se abre al derrotarlo (22 s); en el piso 6 sale el dragón.
+
 ## 18-12-2026 — Colores de palettes.json y tres monstruos más del acto 1 (builds 094–097)
 - **Roadmap:** las fases 3 y 4 ya no hablan de traducir el `LevelGenerator` ni el `Player` originales; ahora son
   generador propio sobre `rooms.json` y combate propio sobre `attacks.json`.
