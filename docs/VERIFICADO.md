@@ -123,3 +123,12 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Texturas de data.vra (2393 imágenes)**, VISTO 045: en RGBA no caben (1754 entran en 13,7 s y dejan 4 MiB de VRAM); en DXT5 caben todas (98,3 → 37,1 MiB, quedan 27 MiB) pero comprimir en la consola cuesta 40 s. 048: el prototipo en DXT5 se ve igual que en RGBA (capturas partida_046dxt0/f1 y partida_048dxt1/f1, semilla 777).
 - **Arranque**, VISTO: `vglInitExtended` 4,1 s (carga del compilador `libshacccg`); no se compila ningún shader (todos salen de `ux0:data/shader_cache/v31`). El primer dibujo de cualquier tipo tarda 1,86 s y queda escondido tras rooms.json.
 - **Agente**: subir dos archivos del mismo tamaño a la misma ruta dejó el contenido anterior (config.ini con dxt 0). Para pruebas, usar archivos `-*.cfg` con nombre nuevo (añadido `dxt-*.cfg`).
+
+## Builds 049–055: arranque (17-12-2026, .48)
+- **vitaGL parcheada** (compilador bajo demanda, sin logotipo), VISTO 049–050: arranca y juega igual; `vglInit` 4,15 → 3,74 s.
+- **Marcas dentro de vglInit**, VISTO 052: reservar el pool RAM (172 MiB) 3059 ms, PHYCONT (26 MiB) 455 ms, VRAM 67 ms; mapear y heap < 40 ms.
+- **Pool RAM de 64 MiB y sin PHYCONT**, VISTO 053: `vglInit` 1262 ms; el prototipo usa 36,5 de 62 MiB del pool RAM. Juego a 60 fps, 0 cortes.
+- **Calentamiento y música antes de la carga del núcleo 1**, VISTO 054–055: calentamiento 19 ms (antes 1869), música a los 2,72 s
+  (antes 7,06), primer piso listo a los 4,6 s; frame máximo de 16,8–17,2 ms, 0 cortes.
+- **No verificado:** que 64 MiB de pool RAM basten al juego completo (se mide con `ResourceManager`); la causa exacta de la espera
+  (el cerrojo de `malloc` es la hipótesis; el cambio de orden la evita).

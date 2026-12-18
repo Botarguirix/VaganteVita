@@ -16,8 +16,18 @@ set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
 add_compile_options(-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -ffast-math -Wall)
 
 add_executable(vagante src/main.cpp src/vra.cpp src/log.cpp src/audio.cpp src/gfx.cpp src/ini.cpp src/sf/Graphics.cpp src/sf/Text.cpp src/sf/Audio.cpp src/sf/Window.cpp src/game/proto.cpp src/stb_vorbis_impl.c)
+# vitaGL con el compilador de shaders bajo demanda (tools/vitagl/compilar.sh: parche y script); si no está, la del sistema.
+set(VGL_LOCAL ${CMAKE_SOURCE_DIR}/../work/vitagl/libvitaGL.a)
+if(EXISTS ${VGL_LOCAL})
+  set(VITAGL_LIB ${VGL_LOCAL})
+  add_compile_definitions(VGL_INIT_MARKS)
+  message(STATUS "vitaGL: copia parcheada ${VGL_LOCAL}")
+else()
+  set(VITAGL_LIB vitaGL)
+  message(STATUS "vitaGL: la del sistema (arranque +4 s)")
+endif()
 target_link_libraries(vagante
-  vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub png16 z m
+  ${VITAGL_LIB} vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub png16 z m
   SceGxm_stub SceDisplay_stub SceCtrl_stub SceSysmodule_stub SceCommonDialog_stub SceAppMgr_stub
   SceAudio_stub SceAudiodec_stub ScePower_stub SceKernelDmacMgr_stub SceIme_stub SceTouch_stub)
 

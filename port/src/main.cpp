@@ -11,6 +11,7 @@
 #include <psp2/io/stat.h>
 #include <psp2/io/dirent.h>
 #include <psp2/io/fcntl.h>
+#include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/power.h>
@@ -39,6 +40,8 @@ static const char kDefaultConfig[] =
     "minimapa = 1\n"
     "; comprimir texturas a DXT5 al cargarlas (VRAM /4; puede ensuciar el pixel art)\n"
     "dxt = 0\n"
+    "; MiB de RAM para vitaGL (reservarlos cuesta ~17 ms por MiB al arrancar)\n"
+    "ram_vitagl = 64\n"
     "\n"
     "[mando]\n"
     "; cruz, circulo, cuadrado, triangulo, l, r\n"
@@ -111,14 +114,9 @@ int main() {
     logOpen(DATA_DIR "/port.log");
     LOGI("VaganteVita 0.9 prototipo | CPU %d MHz, GPU %d MHz, bus %d MHz", scePowerGetArmClockFrequency(),
          scePowerGetGpuClockFrequency(), scePowerGetBusClockFrequency());
-    gfx::init();
-    static Vra vra;
-    g_vra = &vra;
-    if (!vra.open(DATA_DIR "/data.vra", DATA_DIR "/cache")) {
-        LOGE("[I/O] falta " DATA_DIR "/data.vra (copiar desde la carpeta del juego en Steam)");
-    }
-    audio::init();
-    static proto::Game game;
+    // El hilo principal sin núcleo fijo podía caer en el núcleo 1, detrás de vg_rooms/vg_floor (prioridad 150): el
+    // primer dibujo esperaba ~1,9 s a que terminara el primer piso (builds 049–052).
+    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), 0x10000 /* núcleo 0 */);
     // config.ini (lector propio de .ini): se crea con los valores por defecto si no existe
     sceIoMkdir(DATA_DIR "/config", 0777);
     static Ini cfg;
@@ -128,6 +126,14 @@ int main() {
         cfg.loadFromMemory(kDefaultConfig, sizeof kDefaultConfig - 1);
         LOGI("config: creado " CONFIG_INI " con los valores por defecto");
     }
+    gfx::init(cfg.getInt("video", "ram_vitagl", 64));
+    static Vra vra;
+    g_vra = &vra;
+    if (!vra.open(DATA_DIR "/data.vra", DATA_DIR "/cache")) {
+        LOGE("[I/O] falta " DATA_DIR "/data.vra (copiar desde la carpeta del juego en Steam)");
+    }
+    audio::init();
+    static proto::Game game;
     game.fixedSeed = (uint32_t)cfg.getInt("juego", "semilla", 0);
     game.tourSecs = cfg.getFloat("juego", "recorrido", 0);
     game.showMinimap = cfg.getBool("video", "minimapa", true);

@@ -24,9 +24,9 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - ✅ 045/048: **estrategia de texturas decidida**: todo en RGBA no cabe (98,3 MiB); DXT5 cabe (37 MiB) y se ve igual, pero
   comprimir en la consola cuesta 40 s. → En la fase 2, `ResourceManager` carga por acto en RGBA y, si no cabe, DXT5 desde
   una caché comprimida que se genera una sola vez (como VDX4 en Valdis), no al vuelo en cada arranque.
-- ✅ Caché de shaders: funciona (no se compila nada). El arranque (~7 s) se va en `vglInit` (4,1 s, carga de `libshacccg`)
-  y en el primer dibujo (1,86 s, escondido). **Pendiente de tu permiso:** bajar el código de vitaGL y recompilarla para que
-  arranque el compilador solo si falta un shader (−4 s).
+- ✅ Caché de shaders: funciona (no se compila nada).
+- ✅ 049–055: **arranque de 7,1 s a 2,7 s** hasta la música del título: vitaGL propia (`tools/vitagl/compilar.sh`), pool RAM
+  de 64 MiB (`[video] ram_vitagl`), sin PHYCONT, y calentamiento + música antes de lanzar la carga del núcleo 1.
 
 ## Prototipo jugable (builds 015–032) 🟡
 - ✅ Salas reales del acto 1, caballero, rata, limo y murciélago, ataque, vida, muerte, escaleras.
@@ -73,5 +73,4 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 
 ## Próximos pasos
 1. Cerrar la fase 2.1: corte del salto al soltar el botón y caída máxima del jugador.
-2. (Opcional) vitaGL con el compilador de shaders bajo demanda: arranque −4 s.
-3. Empezar `ResourceManager` (carga por acto, caché DXT5) y medir la carga completa en la Vita.
+2. Empezar `ResourceManager` (carga por acto, caché DXT5) y medir la carga completa en la Vita (y si 64 MiB de pool RAM bastan).

@@ -17,7 +17,7 @@ struct GfxTexture {
 enum class Blend { Alpha, Add, Multiply, None };
 
 namespace gfx {
-bool init();
+bool init(int ramMiB = 64);  // MiB del pool RAM de vitaGL
 void beginFrame();                 // limpia la pantalla
 void endFrame();                   // vacía el lote y presenta (espera 1 vblank)
 GfxTexture* createTexture(int w, int h, const void* rgba);

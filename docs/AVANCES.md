@@ -4,6 +4,18 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 17-12-2026 — Arranque: de 7,1 s a 2,7 s hasta la música del título (builds 049–055)
+- **vitaGL propia** (`tools/vitagl/compilar.sh` + `vitagl_vagante.patch`; baja vitaGL ee07531 a `work/vitagl`, LGPL-3.0):
+  compilador de shaders bajo demanda, sin logotipo de arranque y con marcas de tiempo dentro de `vglInit`.
+- **El compilador no era el culpable** (−0,4 s). Las marcas (052) muestran que los 3,7 s eran **reservar RAM**: ~17 ms por MiB
+  (172 MiB del pool RAM 3,06 s, 26 MiB de PHYCONT 0,46 s). El prototipo usa 36,5 MiB del pool RAM y nada de PHYCONT.
+  → pool RAM de 64 MiB (`[video] ram_vitagl` en config.ini) y sin PHYCONT/CDLG: `vglInit` 3,75 s → **1,26 s** (053).
+- **El primer dibujo esperaba ~1,9 s** justo hasta que el núcleo 1 terminaba rooms.json y el primer piso, también con el hilo
+  principal fijo en el núcleo 0 y el recolector de vitaGL en el núcleo 2. Causa probable: el hilo de carga reserva memoria sin
+  parar y el principal no consigue el cerrojo de `malloc`. → calentamiento y música **antes** de lanzar la carga: calentamiento
+  1869 → **19 ms**, música en marcha a los **2,72 s** (055). Con la carga en marcha, el título va a 60,6 fps (máx. 16,8 ms), 0 cortes.
+- Hilo principal fijado al núcleo 0.
+
 ## 17-12-2026 — Fase 1 cerrada (builds 044–048)
 - DXT5 comprobado a la vista (048): el prototipo se ve igual que en RGBA. Estrategia: carga por acto en RGBA y caché DXT5
   generada una vez (fase 2, `ResourceManager`).

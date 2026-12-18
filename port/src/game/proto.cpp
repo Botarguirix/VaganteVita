@@ -824,9 +824,6 @@ bool Game::init(bool ap) {
     // piso sale de una semilla. Con semilla-*.cfg el mundo es siempre el mismo; si no, cambia en cada arranque.
     seed_ = fixedSeed ? fixedSeed : (uint32_t)logNowUs() | 1;
     LOGI("mundo: semilla %u (%s)", seed_, fixedSeed ? "fija" : "aleatoria");
-    startRoomsLoad();
-    g_floorMaker.start();
-    g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
     // Calentamiento: el primer dibujo de cada combinación hace que vitaGL prepare sus shaders (858 ms solo el primer
     // sprite con textura; 1,85 s el primer frame del título en la 035). Se dibuja aquí un frame oculto con lo mismo
     // que el título (sprite, texto con contorno, rectángulo) y no se muestra, mientras rooms.json se lee en el núcleo 1.
@@ -844,10 +841,18 @@ bool Game::init(bool ap) {
         step("sprite del título");
         text_.setString("Calentando"); window.draw(text_);
         step("texto");
-        LOGP("calentamiento de shaders: %.0f ms (frame oculto, rooms.json en paralelo en el núcleo 1)", (logNowUs() - tw) / 1e3);
+        LOGP("calentamiento de shaders: %.0f ms (frame oculto)", (logNowUs() - tw) / 1e3);
     }
-    // La música empieza después del calentamiento: si empezaba antes, el bloqueo de 1,8 s vaciaba el anillo (1 corte, build 037).
-    if (music_.openFromFile("sfx/title_theme.ogg")) music_.play();
+    // rooms.json y el primer piso, en el núcleo 1, DESPUÉS del calentamiento: lanzados antes, el primer dibujo de vitaGL
+    // esperaba justo hasta que terminaban (1,85–1,89 s en 049–053, también con el hilo principal fijo en el núcleo 0).
+    // La música, también antes: con el núcleo 1 reservando memoria sin parar (análisis JSON), el hilo principal no
+    // conseguía el cerrojo de malloc y abrirla esperaba hasta el final del primer piso (build 054: 2,07 s).
+    { uint64_t tm = logNowUs();
+      if (music_.openFromFile("sfx/title_theme.ogg")) music_.play();
+      LOGP("música del título en marcha en %.1f ms", (logNowUs() - tm) / 1e3); }
+    startRoomsLoad();
+    g_floorMaker.start();
+    g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
     return ok;
 }
 

@@ -1,0 +1,192 @@
+diff --git a/Makefile b/Makefile
+index b04bbb7..54ebbcc 100644
+--- a/Makefile
++++ b/Makefile
+@@ -24,6 +24,10 @@ ifeq ($(HAVE_ACCURATE_MSAA),1)
+ CFLAGS += -DHAVE_ACCURATE_MSAA
+ endif
+ 
++ifeq ($(LAZY_SHADER_COMPILER),1)
++CFLAGS += -DHAVE_LAZY_SHADER_COMPILER
++endif
++
+ ifeq ($(NO_DEBUG),1)
+ CFLAGS += -DSKIP_ERROR_HANDLING
+ endif
+diff --git a/source/gxm.c b/source/gxm.c
+index 5960d66..9340861 100644
+--- a/source/gxm.c
++++ b/source/gxm.c
+@@ -357,6 +357,12 @@ GLboolean start_shader_compiler(void) {
+ 			vgl_log("%s:%d Fatal error: SceShaccCg not found.\n", __FILE__, __LINE__);
+ #endif
+ 	}
++#if defined(HAVE_SHARK_LOG) || defined(LOG_ERRORS)
++	if (is_shark_online) {
++		shark_install_log_cb(shark_log_cb);
++		shark_set_warnings_level(SHARK_WARN_HIGH);
++	}
++#endif
+ 
+ 	return is_shark_online;
+ }
+@@ -382,13 +388,11 @@ void init_gxm(void) {
+ 	sceRazorGpuCaptureEnableSalvage("ux0:data/vitagl_gpucrash.sgx");
+ #endif
+ 
+-	// Initializing runtime shader compiler
+-	if (start_shader_compiler()) {
+-#if defined(HAVE_SHARK_LOG) || defined(LOG_ERRORS)
+-		shark_install_log_cb(shark_log_cb);
+-		shark_set_warnings_level(SHARK_WARN_HIGH);
++	// Runtime shader compiler: started on demand (VaganteVita patch). Loading SceShaccCg costs ~4 s at boot and is
++	// useless when every shader comes from ux0:data/shader_cache; ffp.c and glCompileShader already start it when needed.
++#ifndef HAVE_LAZY_SHADER_COMPILER
++	start_shader_compiler();
+ #endif
+-	}
+ 
+ #ifndef HAVE_SINGLE_THREADED_GC
+ 	// Initializing garbage collector
+diff --git a/source/utils/mem_utils.c b/source/utils/mem_utils.c
+index c10834a..d944e1b 100644
+--- a/source/utils/mem_utils.c
++++ b/source/utils/mem_utils.c
+@@ -414,6 +414,7 @@ void *vgl_alloc_phycont_block(uint32_t size) {
+ }
+ #endif
+ 
++uint64_t vgl_mem_marks[12]; // VaganteVita: [pool*3+0]=tras reservar, +1 tras mapear, +2 tras heap
+ void vgl_mem_init(size_t size_ram, size_t size_cdram, size_t size_phycont, size_t size_cdlg) {
+ 	vgl_has_cdlg_support = GL_TRUE;
+ 
+@@ -439,26 +440,26 @@ void vgl_mem_init(size_t size_ram, size_t size_cdram, size_t size_phycont, size_
+ 
+ 	SceUID mempool_id[VGL_MEM_ALL - 1] = {}; // UIDs of heap memblocks
+ 	if (mempool_size[VGL_MEM_VRAM]) {
+-		mempool_id[VGL_MEM_VRAM] = sceKernelAllocMemBlock("cdram_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, mempool_size[VGL_MEM_VRAM], NULL);
++		mempool_id[VGL_MEM_VRAM] = sceKernelAllocMemBlock("cdram_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, mempool_size[VGL_MEM_VRAM], NULL); vgl_mem_marks[0] = sceKernelGetProcessTimeWide();
+ #if defined(HAVE_CUSTOM_HEAP) && !defined(HAVE_SINGLE_THREADED_GC)
+ 		sceKernelCreateLwMutex(&tm_mutexes[VGL_MEM_VRAM], "cdram heap mutex", 0, 0, NULL);
+ #endif
+ 	}
+ 	if (has_cached_mem) {
+ 		if (mempool_size[VGL_MEM_RAM]) {
+-			mempool_id[VGL_MEM_RAM] = sceKernelAllocMemBlock("ram_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, mempool_size[VGL_MEM_RAM], NULL);
++			mempool_id[VGL_MEM_RAM] = sceKernelAllocMemBlock("ram_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, mempool_size[VGL_MEM_RAM], NULL); vgl_mem_marks[3] = sceKernelGetProcessTimeWide();
+ #if defined(HAVE_CUSTOM_HEAP) && !defined(HAVE_SINGLE_THREADED_GC)
+ 			sceKernelCreateLwMutex(&tm_mutexes[VGL_MEM_RAM], "ram heap mutex", 0, 0, NULL);
+ #endif
+ 		}
+ 		if (mempool_size[VGL_MEM_PHYCONT]) {
+-			mempool_id[VGL_MEM_PHYCONT] = sceKernelAllocMemBlock("phycont_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_RW, mempool_size[VGL_MEM_PHYCONT], NULL);
++			mempool_id[VGL_MEM_PHYCONT] = sceKernelAllocMemBlock("phycont_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_RW, mempool_size[VGL_MEM_PHYCONT], NULL); vgl_mem_marks[6] = sceKernelGetProcessTimeWide();
+ #if defined(HAVE_CUSTOM_HEAP) && !defined(HAVE_SINGLE_THREADED_GC)
+ 			sceKernelCreateLwMutex(&tm_mutexes[VGL_MEM_PHYCONT], "phycont heap mutex", 0, 0, NULL);
+ #endif
+ 		}
+ 		if (mempool_size[VGL_MEM_BUDGET]) {
+-			mempool_id[VGL_MEM_BUDGET] = sceKernelAllocMemBlock("cdlg_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_CDIALOG_RW, mempool_size[VGL_MEM_BUDGET], NULL);
++			mempool_id[VGL_MEM_BUDGET] = sceKernelAllocMemBlock("cdlg_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_CDIALOG_RW, mempool_size[VGL_MEM_BUDGET], NULL); vgl_mem_marks[9] = sceKernelGetProcessTimeWide();
+ 			vgl_has_cdlg_support = GL_FALSE;
+ #if defined(HAVE_CUSTOM_HEAP) && !defined(HAVE_SINGLE_THREADED_GC)
+ 			sceKernelCreateLwMutex(&tm_mutexes[VGL_MEM_BUDGET], "cdlg heap mutex", 0, 0, NULL);
+@@ -466,19 +467,19 @@ void vgl_mem_init(size_t size_ram, size_t size_cdram, size_t size_phycont, size_
+ 		}
+ 	} else {
+ 		if (mempool_size[VGL_MEM_RAM]) {
+-			mempool_id[VGL_MEM_RAM] = sceKernelAllocMemBlock("ram_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, mempool_size[VGL_MEM_RAM], NULL);
++			mempool_id[VGL_MEM_RAM] = sceKernelAllocMemBlock("ram_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, mempool_size[VGL_MEM_RAM], NULL); vgl_mem_marks[3] = sceKernelGetProcessTimeWide();
+ #if defined(HAVE_CUSTOM_HEAP) && !defined(HAVE_SINGLE_THREADED_GC)
+ 			sceKernelCreateLwMutex(&tm_mutexes[VGL_MEM_RAM], "ram heap mutex", 0, 0, NULL);
+ #endif
+ 		}
+ 		if (mempool_size[VGL_MEM_PHYCONT]) {
+-			mempool_id[VGL_MEM_PHYCONT] = sceKernelAllocMemBlock("phycont_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_NC_RW, mempool_size[VGL_MEM_PHYCONT], NULL);
++			mempool_id[VGL_MEM_PHYCONT] = sceKernelAllocMemBlock("phycont_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_NC_RW, mempool_size[VGL_MEM_PHYCONT], NULL); vgl_mem_marks[6] = sceKernelGetProcessTimeWide();
+ #if defined(HAVE_CUSTOM_HEAP) && !defined(HAVE_SINGLE_THREADED_GC)
+ 			sceKernelCreateLwMutex(&tm_mutexes[VGL_MEM_PHYCONT], "phycont heap mutex", 0, 0, NULL);
+ #endif
+ 		}
+ 		if (mempool_size[VGL_MEM_BUDGET]) {
+-			mempool_id[VGL_MEM_BUDGET] = sceKernelAllocMemBlock("cdlg_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_CDIALOG_NC_RW, mempool_size[VGL_MEM_BUDGET], NULL);
++			mempool_id[VGL_MEM_BUDGET] = sceKernelAllocMemBlock("cdlg_mempool", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_CDIALOG_NC_RW, mempool_size[VGL_MEM_BUDGET], NULL); vgl_mem_marks[9] = sceKernelGetProcessTimeWide();
+ 			vgl_has_cdlg_support = GL_FALSE;
+ #if defined(HAVE_CUSTOM_HEAP) && !defined(HAVE_SINGLE_THREADED_GC)
+ 			sceKernelCreateLwMutex(&tm_mutexes[VGL_MEM_BUDGET], "cdlg heap mutex", 0, 0, NULL);
+@@ -493,11 +494,13 @@ void vgl_mem_init(size_t size_ram, size_t size_cdram, size_t size_phycont, size_
+ 			if (mempool_addr[i]) {
+ 				mempool_end[i] = (void *)((uintptr_t)mempool_addr[i] + mempool_size[i]);
+ 				sceGxmMapMemory(mempool_addr[i], mempool_size[i], SCE_GXM_MEMORY_ATTRIB_RW);
++				vgl_mem_marks[i * 3 + 1] = sceKernelGetProcessTimeWide();
+ #ifndef HAVE_CUSTOM_HEAP
+ 				mempool_mspace[i] = sceClibMspaceCreate(mempool_addr[i], mempool_size[i]);
+ #else
+ 				heap_extend(i, mempool_addr[i], mempool_size[i]);
+ #endif
++				vgl_mem_marks[i * 3 + 2] = sceKernelGetProcessTimeWide();
+ 			}
+ 		}
+ 	}
+diff --git a/source/vgl.c b/source/vgl.c
+index 7d3f9b0..eb05be4 100644
+--- a/source/vgl.c
++++ b/source/vgl.c
+@@ -201,7 +201,9 @@ void vglUseVramForUSSE(GLboolean usage) {
+ 	use_vram_for_usse = usage;
+ }
+ 
++uint64_t vgl_init_marks[8]; // VaganteVita: tiempos de arranque
+ GLboolean vglInitWithCustomSizes(int pool_size, int width, int height, int ram_pool_size, int cdram_pool_size, int phycont_pool_size, int cdlg_pool_size, SceGxmMultisampleMode msaa) {
++	vgl_init_marks[0] = sceKernelGetProcessTimeWide();
+ 	// Check if vitaGL has been already inited
+ 	if (vgl_inited) {
+ 		vgl_log("%s:%d: Suppressed an attempt at initing vitaGL while it's already inited.\n", __FILE__, __LINE__);
+@@ -246,6 +248,7 @@ GLboolean vglInitWithCustomSizes(int pool_size, int width, int height, int ram_p
+ 	GLboolean res_fallback = GL_FALSE;
+ 	int max_w = width, max_h = height;
+ 	sceDisplayGetMaximumFrameBufResolution(&max_w, &max_h);
++	vgl_init_marks[1] = sceKernelGetProcessTimeWide();
+ 	if (width > max_w || height > max_h) {
+ 		width = max_w;
+ 		height = max_h;
+@@ -278,12 +281,15 @@ GLboolean vglInitWithCustomSizes(int pool_size, int width, int height, int ram_p
+ 
+ 	// Initializing sceGxm
+ 	init_gxm();
++	vgl_init_marks[2] = sceKernelGetProcessTimeWide();
+ 
+ 	// Initializing memory heaps for CDRAM and RAM memory (both standard and physically contiguous)
+ 	vgl_mem_init(ram_pool_size, cdram_pool_size, phycont_pool_size, cdlg_pool_size);
++	vgl_init_marks[3] = sceKernelGetProcessTimeWide();
+ 
+ 	// Initializing sceGxm context
+ 	init_gxm_context(&gxm_context, VGL_CONTEXT_MAIN);
++	vgl_init_marks[4] = sceKernelGetProcessTimeWide();
+ 
+ 	// Creating render target for the display
+ 	create_display_render_target();
+@@ -293,6 +299,7 @@ GLboolean vglInitWithCustomSizes(int pool_size, int width, int height, int ram_p
+ 
+ 	// Creating depth and stencil surfaces for the display
+ 	init_display_depth_stencil_surfaces();
++	vgl_init_marks[5] = sceKernelGetProcessTimeWide();
+ 
+ 	// Starting a sceGxmShaderPatcher instance
+ 	start_shader_patcher();
+@@ -378,6 +385,7 @@ GLboolean vglInitWithCustomSizes(int pool_size, int width, int height, int ram_p
+ 
+ 	// Scissor Test shader register
+ 	sceGxmShaderPatcherCreateMaskUpdateFragmentProgram(gxm_shader_patcher, &scissor_test_fragment_program);
++	vgl_init_marks[6] = sceKernelGetProcessTimeWide();
+ 
+ 	scissor_test_vertices = gpu_alloc_mapped_for_cpu(1 * sizeof(vector4f));
+ 
+@@ -536,6 +544,7 @@ GLboolean vglInitWithCustomSizes(int pool_size, int width, int height, int ram_p
+ 		texture_units[i].texture_stack_counter = 1;
+ 	}
+ 
++	vgl_init_marks[7] = sceKernelGetProcessTimeWide();
+ 	vgl_inited = GL_TRUE;
+ 	return res_fallback;
+ }

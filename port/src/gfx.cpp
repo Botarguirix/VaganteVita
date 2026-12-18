@@ -3,8 +3,14 @@
 #include <vitaGL.h>
 #include <png.h>
 #include <psp2/display.h>
+#include <psp2/kernel/sysmem.h>
 #include <cstring>
 #include <vector>
+
+#ifdef VGL_INIT_MARKS
+extern "C" uint64_t vgl_init_marks[8];
+extern "C" uint64_t vgl_mem_marks[12];  // marcas añadidas a nuestra copia de vitaGL (tools/vitagl/)
+#endif
 
 namespace gfx {
 struct Target { GLuint fbo; GfxTexture tex; };
@@ -63,11 +69,44 @@ static bool g_dxt = false;
 static size_t g_texStored = 0;
 namespace gfx {
 unsigned texturesCreated() { return g_texCreated; }
-bool init() {
-    // 16 MiB para los búferes internos de vitaGL; las texturas van a VRAM aparte.
+bool init(int ramMiB) {
     uint64_t t0 = logNowUs();
-    vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
-    LOGP("gfx: vglInitExtended %.0f ms (incluye arrancar el compilador de shaders libshacccg)", (logNowUs() - t0) / 1e3);
+    // El recolector de vitaGL (prioridad normal, cualquier núcleo) quedaba detrás de nuestros hilos del núcleo 1: el
+    // primer dibujo con textura esperaba 1,87 s justo hasta que terminaban rooms.json y el primer piso (build 050).
+    vglSetupGarbageCollector(0x10000100, 0x40000 /* núcleo 2 */);
+    // Reservar RAM cuesta ~17 ms por MiB (build 052: 172 MiB de RAM 3,06 s, 26 MiB de PHYCONT 0,46 s). El prototipo usa
+    // ~36 MiB del pool RAM y nada de PHYCONT: se reserva solo lo pedido en config.ini y PHYCONT/CDLG quedan fuera.
+    if (ramMiB < 16) ramMiB = 16;
+    SceKernelFreeMemorySizeInfo fm = {}; fm.size = sizeof fm;
+    sceKernelGetFreeMemorySize(&fm);
+    int ramThreshold = fm.size_user > ramMiB * 1048576 ? fm.size_user - ramMiB * 1048576 : 16 * 1048576;
+    vglInitWithCustomThreshold(0, 960, 544, ramThreshold, 0, fm.size_phycont, 0x8C6000 /* sin pool CDLG */,
+                               SCE_GXM_MULTISAMPLE_NONE);
+    LOGP("gfx: vglInitExtended %.0f ms", (logNowUs() - t0) / 1e3);
+#ifdef VGL_INIT_MARKS
+    {   // tiempos por paso (marcas añadidas a nuestra copia de vitaGL, tools/vitagl/)
+        static const char* n[] = {"carpetas de caché", "init_gxm", "pools de memoria", "contexto gxm", "superficies de pantalla",
+                                  "shaders internos", "resto"};
+        for (int i = 1; i < 8; i++)
+            if (vgl_init_marks[i] && vgl_init_marks[i - 1])
+                LOGP("gfx: vglInit · %s %.0f ms", n[i - 1], (vgl_init_marks[i] - vgl_init_marks[i - 1]) / 1e3);
+        // dentro de vgl_mem_init: reservar, mapear para la GPU y montar el heap de cada pool
+        static const char* pn[] = {"VRAM", "RAM", "PHYCONT", "CDLG"};
+        uint64_t prev = vgl_init_marks[2];
+        for (int p = 0; p < 4; p++) {
+            uint64_t a = vgl_mem_marks[p * 3], m = vgl_mem_marks[p * 3 + 1], h = vgl_mem_marks[p * 3 + 2];
+            if (!a) continue;
+            LOGP("gfx: vgl_mem_init · %s: reservar %.0f ms", pn[p], (a - prev) / 1e3);
+            prev = a;
+        }
+        for (int p = 0; p < 4; p++) {
+            uint64_t m = vgl_mem_marks[p * 3 + 1], h = vgl_mem_marks[p * 3 + 2];
+            if (!m) continue;
+            LOGP("gfx: vgl_mem_init · %s: mapear para la GPU %.0f ms, heap %.0f ms", pn[p], (m - prev) / 1e3, (h - m) / 1e3);
+            prev = h;
+        }
+    }
+#endif
     vglWaitVblankStart(GL_TRUE);   // vitaGL espera la sincronía en el swap; main ya no espera otra vez
     g_buf.resize(MAXV);
     glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE);
