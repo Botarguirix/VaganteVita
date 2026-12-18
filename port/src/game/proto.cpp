@@ -702,7 +702,7 @@ void Game::hurtPlayer(int dmg, float fromX) {
     hurt_.play();
     if (player_.hp <= 0) {
         deaths++; state_ = Dead; deadT_ = 0;
-        uint32_t s = seed_; restartSeed_ = rnd(s) | 1;
+        uint32_t s = seed_; restartSeed_ = fixedSeed ? fixedSeed : rnd(s) | 1;
         g_floorMaker.request(restartSeed_, 1);   // el piso 1 de la nueva partida, durante la pantalla de muerte
         LOGI("partida: muerte en el piso %u (golpes %u, bajas %u)", floor_, hitsTaken, kills);
     }
@@ -820,7 +820,10 @@ bool Game::init(bool ap) {
         {&sHitE_, &hitE_, "sfx/player/blade_hit1.wav"}, {&sHurt_, &hurt_, "sfx/player/hurt1.wav"},
         {&sSlimeDie_, &die_, "sfx/enemy/act1/slime_death.wav"}, {&sBatHurt_, &batHurt_, "sfx/enemy/act1/bat_hurt.wav"}};
     for (auto& s : snd) { s.b->loadFromFile(s.f); s.s->setBuffer(*s.b); }
-    seed_ = (uint32_t)logNowUs() | 1;
+    // Mundo: como el original (GameEngine::levelSeed, que siembra el generador antes de cada generateFloor), todo el
+    // piso sale de una semilla. Con semilla-*.cfg el mundo es siempre el mismo; si no, cambia en cada arranque.
+    seed_ = fixedSeed ? fixedSeed : (uint32_t)logNowUs() | 1;
+    LOGI("mundo: semilla %u (%s)", seed_, fixedSeed ? "fija" : "aleatoria");
     startRoomsLoad();
     g_floorMaker.start();
     g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
@@ -866,12 +869,13 @@ void Game::frame(float dt) {
     uint64_t t0 = logNowUs();
     float f = std::min(dt * 60.f, 3.f);
     bool x = sf::Joystick::isButtonPressed(0, 0), start = sf::Joystick::isButtonPressed(0, 7);
+    bool select = sf::Joystick::isButtonPressed(0, 6);
     if (state_ == Title) {
         titleT_ += dt;
         if (((x && !prevX_) || (autoplay && titleT_ > 2.f)) && roomsReady()) { confirm_.play(); state_ = Playing; newFloor(); }
     } else if (state_ == Dead) {
         deadT_ += dt;
-        if (deadT_ > 2.5f && ((x && !prevX_) || autoplay)) { state_ = Playing; floor_ = 0; seed_ = restartSeed_; newFloor(); }
+        if (deadT_ > 2.5f && ((x && !prevX_) || autoplay)) { state_ = Playing; floor_ = 0; seed_ = fixedSeed ? fixedSeed : restartSeed_; newFloor(); }
     } else {
         floorT_ += dt;
         Pad pad;
@@ -890,6 +894,19 @@ void Game::frame(float dt) {
         // pinchos: al pisarlos cayendo
         int stx = (int)floorf(player_.b.pos.x / TILE), sty = (int)floorf((player_.b.pos.y - 2) / TILE);
         if (level_.spikes(stx, sty) && player_.b.vel.y >= 0) hurtPlayer(20, player_.b.pos.x - (player_.facingLeft ? -1 : 1));   // provisional
+        // Teletransporte a la salida o a la entrada, esté donde esté el jugador (como el recorrido de Valdis). La
+        // entrada y la salida son las del original: un suelo dentro de la sala marcada como entrada (clave 256|lados)
+        // y otro en la marcada como salida (512|lados), igual que LevelGenerator::addStartAndGoal. Al llegar a la
+        // salida se pasa al piso siguiente por el camino normal, y el jugador aparece en su entrada.
+        bool tourDue = tourSecs > 0 && floorT_ >= tourSecs;
+        if ((select && !prevSelect_) || tourDue) {
+            bool back = select && pad.down;
+            LOGI("[recorrido] piso %u: a la %s tras %.1f s (desde x %.0f y %.0f), vida %d/%d, bajas %u", floor_,
+                 back ? "entrada" : "salida", floorT_, player_.b.pos.x, player_.b.pos.y, player_.hp, player_.maxHp, kills);
+            player_.b.pos = back ? level_.spawn() : level_.exit();
+            player_.b.vel = sf::Vector2f(0, 0); player_.climbing = false;
+            if (back) bot.plan(level_, player_.b.pos, level_.exit());
+        }
         sf::Vector2f d = player_.b.pos - level_.exit();
         if (fabsf(d.x) < 10 && fabsf(d.y) < 16) {
             floorsCleared++;
@@ -906,7 +923,7 @@ void Game::frame(float dt) {
         }
         if (player_.b.pos.y > level_.h() * TILE + 64) player_.reset(level_.spawn());
     }
-    prevX_ = x; prevStart_ = start;
+    prevX_ = x; prevStart_ = start; prevSelect_ = select;
     logicMs = (logNowUs() - t0) / 1e3f;
 
     uint64_t t1 = logNowUs();

@@ -65,6 +65,10 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - **Decisión pendiente:** solo versión personal, o publicar la capa de plataforma + un convertidor en el PC del jugador. El código reconstruido no se reparte.
 - LiveArea, menú de MODS, repositorio sin datos del juego.
 
+## Herramientas de prueba (en la consola)
+- `piloto-*.cfg`: piloto automático. `recorrido-*.cfg`: teletransporte a la salida cada N segundos (Select a mano). `semilla-*.cfg`: mundo fijo.
+  Desde el PC: `RECORRIDO=n SEMILLA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+
 ## Próximos pasos
 1. Cerrar la fase 2.1: corte del salto al soltar el botón y caída máxima del jugador.
 2. Empezar `ResourceManager` y medir la carga completa en la Vita.

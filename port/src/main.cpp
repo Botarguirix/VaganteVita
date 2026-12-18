@@ -9,11 +9,13 @@
 #include <psp2/display.h>
 #include <psp2/io/stat.h>
 #include <psp2/io/dirent.h>
+#include <psp2/io/fcntl.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/power.h>
 #include <malloc.h>
 #include <cstring>
+#include <cstdlib>
 
 #define DATA_DIR "ux0:data/vagante"
 Vra* g_vra = nullptr;
@@ -50,6 +52,24 @@ int main() {
         SceIoDirent de;
         while (sceIoDread(dd, &de) > 0)
             if (!strncmp(de.d_name, "piloto-", 7)) { autoplay = true; LOGI("piloto activado por %s", de.d_name); }
+            else if (!strncmp(de.d_name, "semilla-", 8)) {
+                // mundo fijo: el archivo trae la semilla (número); vacío = 12345
+                char path[256], buf[16] = {0};
+                snprintf(path, sizeof path, DATA_DIR "/%s", de.d_name);
+                SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+                if (fd >= 0) { sceIoRead(fd, buf, sizeof buf - 1); sceIoClose(fd); }
+                game.fixedSeed = strtoul(buf, nullptr, 10) ? (uint32_t)strtoul(buf, nullptr, 10) : 12345u;
+                LOGI("mundo fijo por %s: semilla %u", de.d_name, game.fixedSeed);
+            }
+            else if (!strncmp(de.d_name, "recorrido-", 10)) {
+                // recorrido: el archivo dice cuántos segundos quedarse en cada piso (20 si está vacío)
+                char path[256], buf[16] = {0};
+                snprintf(path, sizeof path, DATA_DIR "/%s", de.d_name);
+                SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+                if (fd >= 0) { sceIoRead(fd, buf, sizeof buf - 1); sceIoClose(fd); }
+                game.tourSecs = atoi(buf) > 0 ? (float)atoi(buf) : 20.f;
+                LOGI("recorrido activado por %s: %.0f s por piso", de.d_name, game.tourSecs);
+            }
         sceIoDclose(dd);
     }
     LOGI("modo: %s", autoplay ? "piloto automático" : "manual");

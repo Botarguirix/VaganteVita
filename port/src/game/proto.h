@@ -114,6 +114,8 @@ public:
     unsigned kills = 0, deaths = 0, floorsCleared = 0, hitsTaken = 0, floorsRejected = 0;
     unsigned enemiesAlive() const;
     bool autoplay = false;
+    uint32_t fixedSeed = 0;   // mundo fijo (semilla-*.cfg): misma semilla en cada arranque y al reiniciar tras morir
+    float tourSecs = 0;   // modo recorrido (recorrido-*.cfg): segundos por piso antes de teletransportar a la salida
     Autopilot bot;
 private:
     enum State { Title, Playing, Dead } state_ = Title;
@@ -134,7 +136,7 @@ private:
     sf::Sound jump_, land_, confirm_, swing_, hitE_, hurt_, die_, batHurt_;
     uint32_t seed_ = 1, restartSeed_ = 1, dmgRng_ = 0x9e3779b9;
     unsigned floor_ = 0;
-    bool prevX_ = false, prevStart_ = false;
+    bool prevX_ = false, prevStart_ = false, prevSelect_ = false;
     float titleT_ = 0, deadT_ = 0, floorT_ = 0;
 };
 

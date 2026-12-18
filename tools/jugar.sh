@@ -2,6 +2,9 @@
 # Partida automática en la Vita .48 (se ejecuta DENTRO de WSL).
 # Uso: jugar.sh <etiqueta> <capturas> <segundos_entre_capturas> [manual]
 #   Sin "manual": sube ux0:data/vagante/piloto-<etiqueta>.cfg y juega el piloto automático.
+#   Con RECORRIDO=<segundos> en el entorno: sube recorrido-<etiqueta>.cfg; cada piso dura esos segundos y luego el
+#   jugador se teletransporta a la salida (aparece en la entrada del siguiente), esté donde esté.
+#   Con SEMILLA=<número> en el entorno: sube semilla-<etiqueta>.cfg y el mundo es siempre el mismo (mundo fijo).
 #   Con "manual": el agente pulsa la secuencia PULSAR="..." (ficheros tools/vita_input/tap_*.json) entre capturas.
 set -u
 TAG="$1"; N="$2"; EVERY="$3"; MODE="${4:-auto}"
@@ -13,6 +16,12 @@ V="vagante-$TAG.vpk"
 $A fs mkdir "$D" >/dev/null 2>&1
 if [ "$MODE" != "manual" ]; then
   printf '1' > /tmp/vg_piloto; $A fs upload --yes /tmp/vg_piloto "$D/piloto-$TAG.cfg" >/dev/null
+fi
+if [ -n "${SEMILLA:-}" ]; then
+  printf '%s' "$SEMILLA" > /tmp/vg_semilla; $A fs upload --yes /tmp/vg_semilla "$D/semilla-$TAG.cfg" >/dev/null
+fi
+if [ -n "${RECORRIDO:-}" ]; then
+  printf '%s' "$RECORRIDO" > /tmp/vg_recorrido; $A fs upload --yes /tmp/vg_recorrido "$D/recorrido-$TAG.cfg" >/dev/null
 fi
 $A fs upload --yes "$P/build/vagante.vpk" "$D/$V" >/dev/null
 $A app install --yes "$D/$V" --timeout 180 | tail -c 120; echo
@@ -31,6 +40,8 @@ done
 $A app close VGNT00001 >/dev/null
 sleep 3
 [ "$MODE" != "manual" ] && $A fs move "$D/piloto-$TAG.cfg" "$D/usado-$TAG.cfg" >/dev/null 2>&1
+[ -n "${SEMILLA:-}" ] && $A fs move "$D/semilla-$TAG.cfg" "$D/usado-semilla-$TAG.cfg" >/dev/null 2>&1
+[ -n "${RECORRIDO:-}" ] && $A fs move "$D/recorrido-$TAG.cfg" "$D/usado-recorrido-$TAG.cfg" >/dev/null 2>&1
 $A fs move "$D/port.log" "$D/log_$TAG.txt" >/dev/null
 $A fs download "$D/log_$TAG.txt" "$OUT/log.txt" >/dev/null
 ls "$OUT" | wc -l

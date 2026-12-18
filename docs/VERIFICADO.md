@@ -108,3 +108,10 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - 040, VISTO: 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos. El piloto se atascaba siempre en el mismo caso (escalera que empieza dos casillas por encima del suelo: pulsaba arriba sin saltar). Ya pasaba en la 039; no lo causa la física nueva.
 - 041, VISTO: el piloto salta para agarrarse a esas escaleras; 0 atascos de ese tipo en 3 minutos (7 pisos). 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos, 0 cortes de audio (el corte de la 039 no se repitió). Captura: partida_041/f3.png.
 - Pendiente: siguen los atascos del piloto en saltos diagonales largos, y con el piloto sin camino vuelve a planificar en cada frame (más de 2000 veces en 3 minutos).
+
+## Builds 042–043: recorrido por teletransporte y mundo fijo (17-12-2026, .48)
+- Entrada y salida del piso: como en el original (`LevelGenerator::addStartAndGoal`), son un suelo dentro de la sala marcada como entrada (clave 256|lados en rooms.json) y otro dentro de la marcada como salida (512|lados). No hay tesela de puerta fija. En los actos 1–4 las salas de entrada llevan teselas de tipo 8 con la marca 161, que no aparecen en ninguna otra sala.
+- Recorrido (`ux0:data/vagante/recorrido-*.cfg` con los segundos por piso; `RECORRIDO=n` en `tools/jugar.sh`): pasado ese tiempo el jugador va a la salida, esté donde esté, y aparece en la entrada del piso siguiente. A mano: Select va a la salida; Select + abajo, a la entrada.
+- 042, VISTO: un salto cada 20 s (pisos 1→2→3…), 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos, 0 cortes de audio.
+- Mundo fijo: el original siembra el generador con `GameEngine::levelSeed` antes de cada `generateFloor`. En el prototipo, `ux0:data/vagante/semilla-*.cfg` con un número (`SEMILLA=n` en `jugar.sh`) fija la semilla al arrancar y al reiniciar tras morir.
+- 043a/043b, VISTO: dos arranques con la semilla 777 dan los mismos 6 pisos (mismas reparaciones y mismos enemigos por piso).
