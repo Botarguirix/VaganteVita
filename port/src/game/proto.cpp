@@ -328,7 +328,8 @@ void Body::move(const Level& lv, float f, bool drop) {
 }
 
 // ---------------- jugador ----------------
-// Gravedad 0,16 y salto 3,5: del original (Level::gravity, jumpSpeed). Lo demás, provisional.
+// Del original: gravedad 0,16 (Level::gravity), salto 3,5 (Player::jumpSpeed) y velocidad máxima 1,5 (caballero: SPD 1 →
+// moveSpeed = 1·0,1 + 1,4, Player::updateStats). Aceleración, rozamiento y caída máxima: provisionales.
 static const float GRAV = 0.16f, JUMP = 3.5f, MAXFALL = 4.0f, ACCEL = 0.3f, MAXRUN = 1.5f, FRICTION = 0.5f;
 
 void Player::reset(sf::Vector2f p) {
@@ -657,10 +658,11 @@ void Game::spawnEnemies(uint32_t seed) {
         e.kind = (EnemyKind)k;
         e.b.pos = p;
         e.dir = rnd(seed) & 1 ? 1 : -1;
-        if (e.kind == Rat) { e.hp = 2; e.b.hw = 5; e.b.hh = 8; }
-        if (e.kind == Slime) { e.hp = 3; e.b.hw = 6; e.b.hh = 10; e.t = frand(seed) * 60; }
+        // Vida, caja y daño del original (constructores e initializeStats, healthScaleFactor 1). La rata es fauna: no hace daño.
+        if (e.kind == Rat) { e.hp = 5; e.b.hw = 5; e.b.hh = 5; e.minDmg = 0; e.maxDmg = 0; }
+        if (e.kind == Slime) { e.hp = 9; e.b.hw = 5; e.b.hh = 7; e.minDmg = 3; e.maxDmg = 5; e.t = frand(seed) * 60; }
         if (e.kind == Bat) {
-            e.hp = 1; e.b.hw = 5; e.b.hh = 8;
+            e.hp = 5; e.b.hw = 4.5f; e.b.hh = 10; e.minDmg = 1; e.maxDmg = 6;
             // colgar del techo más cercano encima
             int y = c.y;
             while (y > 0 && !level_.solid(c.x, y - 1)) y--;
@@ -701,7 +703,7 @@ void Game::stepEnemies(float f) {
         switch (e.kind) {
         case Rat: {
             if (e.hurtT <= 0) {
-                e.b.vel.x = 1.0f * e.dir;
+                e.b.vel.x = 1.1f * e.dir;   // Rat moveSpeed 1,1
                 int ahead = (int)floorf((e.b.pos.x + e.dir * (e.b.hw + 1)) / TILE), ty = (int)floorf((e.b.pos.y + 1) / TILE);
                 if (e.b.hitWall || (e.b.onGround && !level_.solid(ahead, ty) && !level_.platform(ahead, ty))) e.dir = -e.dir;
             }
@@ -729,7 +731,7 @@ void Game::stepEnemies(float f) {
                 float l = sqrtf(dist2) + 0.001f;
                 e.b.vel += sf::Vector2f(d.x / l, (d.y - 8) / l) * (0.06f * f);
                 float sp = sqrtf(e.b.vel.x * e.b.vel.x + e.b.vel.y * e.b.vel.y);
-                if (sp > 1.3f) e.b.vel *= 1.3f / sp;
+                if (sp > 0.8f) e.b.vel *= 0.8f / sp;   // Bat moveSpeed 0,4–0,8
                 e.dir = d.x < 0 ? -1 : 1;
             } else if (!e.awake) e.b.vel = {0, 0};
             e.b.move(level_, f);
@@ -738,7 +740,7 @@ void Game::stepEnemies(float f) {
         }
         // golpe del jugador
         if (player_.attacking() && e.lastHit != player_.attackId && player_.attackBox().intersects(e.b.box())) {
-            e.lastHit = player_.attackId; e.hp--; e.hurtT = 18; hitE_.play();
+            e.lastHit = player_.attackId; e.hp -= player_.meleeDamage; e.hurtT = 18; hitE_.play();
             e.b.vel = sf::Vector2f(player_.facingLeft ? -2.2f : 2.2f, e.kind == Bat ? -0.5f : -1.6f);
             if (e.hp <= 0) {
                 e.deadT = 0; kills++;
@@ -746,7 +748,8 @@ void Game::stepEnemies(float f) {
             }
         }
         // contacto con el jugador
-        if (e.deadT < 0 && e.hurtT <= 0 && pb.intersects(e.b.box())) hurtPlayer(1, e.b.pos.x);
+        if (e.deadT < 0 && e.hurtT <= 0 && e.maxDmg > 0 && pb.intersects(e.b.box()))
+            hurtPlayer(e.minDmg + (int)(rnd(dmgRng_) % (unsigned)(e.maxDmg - e.minDmg + 1)), e.b.pos.x);
     }
 }
 
@@ -869,7 +872,7 @@ void Game::frame(float dt) {
         stepEnemies(f);
         // pinchos: al pisarlos cayendo
         int stx = (int)floorf(player_.b.pos.x / TILE), sty = (int)floorf((player_.b.pos.y - 2) / TILE);
-        if (level_.spikes(stx, sty) && player_.b.vel.y >= 0) hurtPlayer(2, player_.b.pos.x - (player_.facingLeft ? -1 : 1));
+        if (level_.spikes(stx, sty) && player_.b.vel.y >= 0) hurtPlayer(20, player_.b.pos.x - (player_.facingLeft ? -1 : 1));   // provisional
         sf::Vector2f d = player_.b.pos - level_.exit();
         if (fabsf(d.x) < 10 && fabsf(d.y) < 16) {
             floorsCleared++;
@@ -921,16 +924,17 @@ void Game::frame(float dt) {
         level_.drawWater(window, vr, floorT_);
         level_.drawLayers(window, vr, 4, 4);
         window.setView(ui);
-        // vida: un rectángulo por punto
-        for (int i = 0; i < player_.maxHp; i++) {
-            sf::RectangleShape h(sf::Vector2f(7, 7));
-            h.setPosition(6 + i * 9, 6);
-            h.setFillColor(i < player_.hp ? sf::Color(220, 40, 50) : sf::Color(60, 30, 35));
-            h.setOutlineColor(sf::Color(20, 10, 10)); h.setOutlineThickness(1);
-            window.draw(h);
+        // vida: barra (100 puntos del caballero) con la cifra en el texto
+        {
+            sf::RectangleShape back(sf::Vector2f(54, 7)); back.setPosition(6, 6);
+            back.setFillColor(sf::Color(60, 30, 35)); back.setOutlineColor(sf::Color(20, 10, 10)); back.setOutlineThickness(1);
+            window.draw(back);
+            float frac = std::max(0, player_.hp) / (float)player_.maxHp;
+            sf::RectangleShape bar(sf::Vector2f(54 * frac, 7)); bar.setPosition(6, 6); bar.setFillColor(sf::Color(220, 40, 50));
+            window.draw(bar);
         }
         char buf[128];
-        snprintf(buf, sizeof buf, "Piso %u   Bajas %u   Enemigos %u%s", floor_, kills, enemiesAlive(), autoplay ? "   [piloto]" : "");
+        snprintf(buf, sizeof buf, "%d/%d   Piso %u   Bajas %u   Enemigos %u%s", std::max(0, player_.hp), player_.maxHp, floor_, kills, enemiesAlive(), autoplay ? "   [piloto]" : "");
         text_.setString(buf); text_.setFillColor(sf::Color(230, 210, 160)); text_.setOrigin(0, 0); text_.setPosition(66, 4);
         window.draw(text_);
         if (state_ == Dead) {

@@ -68,7 +68,8 @@ public:
     Body b;
     bool facingLeft = false, jumpHeld = false, attackHeld = false, climbing = false;
     float animT = 0, idleT = 0, attackT = -1, hurtT = 0, dropT = 0;
-    int hp = 6, maxHp = 6, attackId = 0;
+    int hp = 100, maxHp = 100, attackId = 0;   // caballero: VIT 5 → 5·10 + 50 (Player::updateStats)
+    int meleeDamage = 3;                       // caballero: STR 3·0,5 + DEX 2·0,25 + 1
     bool justJumped = false, justLanded = false, justSwung = false;
 };
 
@@ -76,7 +77,7 @@ enum EnemyKind { Rat, Slime, Bat };
 struct Enemy {
     EnemyKind kind;
     Body b;
-    int hp = 2, dir = 1, lastHit = -1;
+    int hp = 2, dir = 1, lastHit = -1, minDmg = 1, maxDmg = 1;
     float t = 0, hurtT = 0, deadT = -1, anim = 0;
     bool awake = false;
 };
@@ -131,7 +132,7 @@ private:
     sf::Music music_;
     sf::SoundBuffer sJump_, sLand_, sConfirm_, sSwing_, sHitE_, sHurt_, sSlimeDie_, sBatHurt_;
     sf::Sound jump_, land_, confirm_, swing_, hitE_, hurt_, die_, batHurt_;
-    uint32_t seed_ = 1, restartSeed_ = 1;
+    uint32_t seed_ = 1, restartSeed_ = 1, dmgRng_ = 0x9e3779b9;
     unsigned floor_ = 0;
     bool prevX_ = false, prevStart_ = false;
     float titleT_ = 0, deadT_ = 0, floorT_ = 0;

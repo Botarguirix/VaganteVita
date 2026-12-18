@@ -38,12 +38,11 @@ El trasfondo elegido (campo de 1 byte en `Player+0x824`) suma o resta después (
 ## Enemigos del acto 1
 | | Caja (w×h) | Vida | Velocidad | Daño | Otros |
 |---|---|---|---|---|---|
-| Rata | 10×5 | 5 × `healthScaleFactor` (1) | 1,1 (1,6 tras recibir daño) | ⚠️ no está en sus funciones | inmune a pinchos y encanto |
+| Rata | 10×5 | 5 × `healthScaleFactor` (1) | 1,1 (1,6 tras recibir daño) | 0 (fauna del entorno, no ataca) | inmune a pinchos y encanto |
 | Limo | 10×7 | 9 × `healthScaleFactor` (variantes mayores) | 0,2 (1,8 en otra variante) | 3–5 | salta cada 80–200 frames |
 | Murciélago | 9×10 | 5 × `healthScaleFactor` | 0,4–0,8 | 1–6 | — |
 | Todos (`Monster`) | | | | | oro 1–4 (la rata 0), escala de vida y daño 1 |
 
 ## Pendiente
-- Daño de la rata (no se fija en sus funciones: puede venir de `Unit`/`Monster` o de `attacks.json`).
 - Qué variante de limo usa cada valor (9 de vida y velocidad 0,2 frente a 1,8).
 - Leer a mano `moveHorizontal`, `jump` y `moveUp` (con ramas) antes de usar sus cifras.

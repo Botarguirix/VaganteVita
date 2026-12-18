@@ -96,3 +96,9 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - 037: se dibuja un frame oculto de calentamiento (sprite, texto con contorno, rectángulo y tesela) al terminar de cargar, mientras rooms.json se lee en el núcleo 1 (1,86 s). VISTO: el primer frame visible ya es normal (frame máximo de 16,7 ms en la primera ventana), pero aparecía 1 corte de audio porque la música empezaba antes del bloqueo.
 - 038, VISTO: la música empieza después del calentamiento. 0 cortes, frame máximo de 16,8–16,9 ms desde la primera ventana.
 - El arranque total no cambia (~7,2 s hasta el título): el tiempo pasa del primer frame a la carga. Para recortarlo habría que guardar los shaders en caché; vitaGL trae `HAVE_SHADER_CACHE`, pero en esta prueba el shader no se leyó de la caché (falta mirarlo).
+
+## Build 039: valores originales en el prototipo (17-12-2026, .48)
+- Caballero con 100 de vida (VIT 5), velocidad máxima 1,5 (SPD 1) y 3 de daño cuerpo a cuerpo (STR 3, DEX 2). La vida se ve como barra con la cifra.
+- Rata: 5 de vida, caja 10×5, velocidad 1,1, **0 de daño** (es fauna del entorno: no hace daño por contacto). Limo: 9 de vida, caja 10×7, daño 3–5. Murciélago: 5 de vida, caja 9×10, velocidad hasta 0,8, daño 1–6. Pinchos: 20 (provisional).
+- VISTO en 9 minutos de piloto automático: 14 pisos, 33 bajas, 21 golpes recibidos, vida de 100 a 21 sin morir. 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos. Captura: partida_039/f2.png.
+- Pendiente: 1 corte de audio al arrancar (en la 038 había 0; no se ha mirado). Al final el piloto se queda sin camino y vuelve a planificar en cada frame (más de 1200 veces), como ya se había visto.
