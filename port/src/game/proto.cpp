@@ -831,14 +831,19 @@ bool Game::init(bool ap) {
     // sprite con textura; 1,85 s el primer frame del título en la 035). Se dibuja aquí un frame oculto con lo mismo
     // que el título (sprite, texto con contorno, rectángulo) y no se muestra, mientras rooms.json se lee en el núcleo 1.
     {
-        uint64_t tw = logNowUs();
+        uint64_t tw = logNowUs(), ts = tw;
+        // por pasos, para saber qué cuesta: dibujo sin textura, primer sprite con textura, texto, resto
+        auto step = [&](const char* what) { gfx::flush(); glFinish(); uint64_t n = logNowUs();
+                                            LOGP("calentamiento: %s %.0f ms", what, (n - ts) / 1e3); ts = n; };
         window.clear(sf::Color::Black);
-        sf::Sprite s(title_); window.draw(s);
-        text_.setString("Calentando"); window.draw(text_);
         sf::RectangleShape r(sf::Vector2f(8, 8)); r.setOutlineThickness(1); window.draw(r);
+        step("rectángulo sin textura");
         sf::Sprite t(assets().tiles[0]); window.draw(t);
-        gfx::flush();
-        glFinish();
+        step("primer sprite con textura (tesela 16x16)");
+        sf::Sprite s(title_); window.draw(s);
+        step("sprite del título");
+        text_.setString("Calentando"); window.draw(text_);
+        step("texto");
         LOGP("calentamiento de shaders: %.0f ms (frame oculto, rooms.json en paralelo en el núcleo 1)", (logNowUs() - tw) / 1e3);
     }
     // La música empieza después del calentamiento: si empezaba antes, el bloqueo de 1,8 s vaciaba el anillo (1 corte, build 037).
@@ -860,15 +865,48 @@ void Game::newFloor() {
     floorT_ = 0;
     uint64_t t1 = logNowUs();
     bot.plan(level_, level_.spawn(), level_.exit());
+    if (showMinimap) buildMinimap();
     LOGP("piso %u: %s (espera %.1f ms), %u reparaciones, %dx%d teselas, %u enemigos, cambio de piso %.1f ms en el hilo principal, camino del piloto %u casillas en %.2f ms",
          floor_, ahead ? "preparado de antemano" : "generado en el hilo principal [CPU-bound]", waited, level_.repairs,
          level_.w(), level_.h(), (unsigned)enemies_.size(), (logNowUs() - t0) / 1e3, (unsigned)bot.pathLen(), (logNowUs() - t1) / 1e3);
 }
 
+// Minimapa: el piso entero (100×64 teselas) en un RenderTexture, un píxel por tesela. Se pinta una sola vez por piso
+// (en el original, el minimapa también se dibuja a un destino aparte); cada frame solo se dibuja como un sprite.
+void Game::buildMinimap() {
+    uint64_t t0 = logNowUs();
+    if (!minimapOk_ || minimap_.getSize().x != (unsigned)level_.w() || minimap_.getSize().y != (unsigned)level_.h()) {
+        minimapOk_ = minimap_.create(level_.w(), level_.h());
+        LOGI("minimapa: RenderTexture %dx%d %s", level_.w(), level_.h(), minimapOk_ ? "creado" : "NO se pudo crear");
+        if (!minimapOk_) return;
+    }
+    // Build 044: 6400 quads por el lote costaban 13–16 ms en el cambio de piso (frames de 26 ms). Ahora el piso se
+    // convierte en una imagen de 100×64 píxeles (25 KB, la textura no la usa la GPU desde el piso anterior) y al
+    // RenderTexture va un solo sprite.
+    std::vector<uint8_t> px((size_t)level_.w() * level_.h() * 4);
+    for (int y = 0; y < level_.h(); y++)
+        for (int x = 0; x < level_.w(); x++) {
+            sf::Color c = level_.solid(x, y) ? sf::Color(120, 105, 90, 230) : level_.ladder(x, y) ? sf::Color(200, 150, 70, 230)
+                        : level_.platform(x, y) ? sf::Color(170, 130, 80, 230) : level_.spikes(x, y) ? sf::Color(200, 60, 60, 230)
+                        : sf::Color(20, 18, 24, 170);
+            uint8_t* p = &px[((size_t)y * level_.w() + x) * 4];
+            p[0] = c.r; p[1] = c.g; p[2] = c.b; p[3] = c.a;
+        }
+    if (minimapTiles_.getSize().x != (unsigned)level_.w() || minimapTiles_.getSize().y != (unsigned)level_.h())
+        minimapTiles_.create(level_.w(), level_.h());
+    minimapTiles_.update(px.data());
+    minimap_.clear(sf::Color(0, 0, 0, 0));
+    sf::Sprite sp(minimapTiles_);
+    minimap_.draw(sp);
+    minimap_.display();
+    LOGP("minimapa del piso %u pintado en %.2f ms (imagen de %dx%d al RenderTexture)", floor_, (logNowUs() - t0) / 1e3,
+         level_.w(), level_.h());
+}
+
 void Game::frame(float dt) {
     uint64_t t0 = logNowUs();
     float f = std::min(dt * 60.f, 3.f);
-    bool x = sf::Joystick::isButtonPressed(0, 0), start = sf::Joystick::isButtonPressed(0, 7);
+    bool x = sf::Joystick::isButtonPressed(0, jumpButton), start = sf::Joystick::isButtonPressed(0, 7);
     bool select = sf::Joystick::isButtonPressed(0, 6);
     if (state_ == Title) {
         titleT_ += dt;
@@ -883,7 +921,7 @@ void Game::frame(float dt) {
         float px = sf::Joystick::getAxisPosition(0, sf::Joystick::PovX), py = sf::Joystick::getAxisPosition(0, sf::Joystick::PovY);
         pad.left = ax < -40 || px < 0; pad.right = ax > 40 || px > 0;
         pad.up = ay < -40 || py < 0; pad.down = ay > 40 || py > 0;
-        pad.jump = x; pad.attack = sf::Joystick::isButtonPressed(0, 2);   // cuadrado
+        pad.jump = x; pad.attack = sf::Joystick::isButtonPressed(0, attackButton);   // config.ini [mando] atacar
         bool manual = pad.left || pad.right || pad.jump || pad.attack || pad.down;
         if (autoplay && !manual) pad = bot.drive(level_, player_, enemies_, f);
         player_.step(level_, pad, f);
@@ -966,6 +1004,18 @@ void Game::frame(float dt) {
             float frac = std::max(0, player_.hp) / (float)player_.maxHp;
             sf::RectangleShape bar(sf::Vector2f(54 * frac, 7)); bar.setPosition(6, 6); bar.setFillColor(sf::Color(220, 40, 50));
             window.draw(bar);
+        }
+        // minimapa (RenderTexture): esquina superior derecha, con el jugador y la salida encima
+        if (showMinimap && minimapOk_) {
+            float mx = 480 - level_.w() - 4, my = 4;
+            sf::Sprite m(minimap_.getTexture()); m.setPosition(mx, my); window.draw(m);
+            sf::RectangleShape dot(sf::Vector2f(2, 2));
+            dot.setFillColor(sf::Color(90, 220, 255));
+            dot.setPosition(mx + floorf(level_.exit().x / TILE) - 0.5f, my + floorf((level_.exit().y - 1) / TILE) - 0.5f); window.draw(dot);
+            if (((int)(floorT_ * 4)) % 2 == 0) {
+                dot.setFillColor(sf::Color(255, 255, 120));
+                dot.setPosition(mx + floorf(player_.b.pos.x / TILE) - 0.5f, my + floorf((player_.b.pos.y - 1) / TILE) - 0.5f); window.draw(dot);
+            }
         }
         char buf[128];
         snprintf(buf, sizeof buf, "%d/%d   Piso %u   Bajas %u   Enemigos %u%s", std::max(0, player_.hp), player_.maxHp, floor_, kills, enemiesAlive(), autoplay ? "   [piloto]" : "");

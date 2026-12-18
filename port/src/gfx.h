@@ -11,6 +11,7 @@ struct GfxTexture {
     unsigned id = 0;
     int w = 0, h = 0;
     bool smooth = false;
+    bool dxt = false;
 };
 
 enum class Blend { Alpha, Add, Multiply, None };
@@ -35,5 +36,13 @@ void bindTarget(Target* t);
 unsigned drawCalls();
 unsigned vertices();
 size_t textureBytes();
-unsigned texturesCreated();   // texturas creadas desde el arranque (para cazar subidas a mitad de partida)
+unsigned texturesCreated();
+// Memoria de los pools de vitaGL (vglMemTotal/vglMemFree), en bytes: VRAM (CDRAM), RAM de usuario, PHYCONT y CDLG.
+struct Pools { size_t vramTotal, vramFree, ramTotal, ramFree, phyTotal, phyFree, cdlgTotal, cdlgFree; };
+Pools pools();
+void logPools(const char* when);
+// Compresión DXT5 al subir texturas (la hace vitaGL en la consola, VRAM ÷4). Por defecto apagada: arte pixelado.
+void setDxt(bool on);
+bool dxt();
+size_t textureBytesStored();   // lo que ocupan de verdad en VRAM (DXT5 = 1 byte por píxel)   // texturas creadas desde el arranque (para cazar subidas a mitad de partida)
 }

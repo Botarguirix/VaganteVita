@@ -115,6 +115,8 @@ public:
     unsigned enemiesAlive() const;
     bool autoplay = false;
     uint32_t fixedSeed = 0;   // mundo fijo (semilla-*.cfg): misma semilla en cada arranque y al reiniciar tras morir
+    bool showMinimap = true;              // config.ini [video] minimapa
+    int jumpButton = 0, attackButton = 2;  // config.ini [mando]: índices de botón (cruz 0, círculo 1, cuadrado 2…)
     float tourSecs = 0;   // modo recorrido (recorrido-*.cfg): segundos por piso antes de teletransportar a la salida
     Autopilot bot;
 private:
@@ -124,6 +126,10 @@ private:
     void stepEnemies(float f);
     void drawEnemies();
     void hurtPlayer(int dmg, float fromX);
+    void buildMinimap();
+    sf::RenderTexture minimap_;   // un píxel por tesela; se pinta una vez por piso (prueba de RenderTexture, fase 1)
+    sf::Texture minimapTiles_;
+    bool minimapOk_ = false;
     Level level_;
     Player player_;
     std::vector<Enemy> enemies_;

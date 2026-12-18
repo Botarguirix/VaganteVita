@@ -59,11 +59,15 @@ void setProjection(int w, int h, bool flipY) {
 }  // namespace
 
 static unsigned g_texCreated = 0;
+static bool g_dxt = false;
+static size_t g_texStored = 0;
 namespace gfx {
 unsigned texturesCreated() { return g_texCreated; }
 bool init() {
     // 16 MiB para los búferes internos de vitaGL; las texturas van a VRAM aparte.
+    uint64_t t0 = logNowUs();
     vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    LOGP("gfx: vglInitExtended %.0f ms (incluye arrancar el compilador de shaders libshacccg)", (logNowUs() - t0) / 1e3);
     vglWaitVblankStart(GL_TRUE);   // vitaGL espera la sincronía en el swap; main ya no espera otra vez
     g_buf.resize(MAXV);
     glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE);
@@ -106,8 +110,13 @@ GfxTexture* createTexture(int w, int h, const void* rgba) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    // DXT5: vitaGL comprime al vuelo si el formato interno es S3TC (lección de CarrionVita). Solo con datos, w y h
+    // múltiplos de 4 (los destinos de dibujo y las texturas que se rellenan por partes van siempre en RGBA).
+    bool dx = g_dxt && rgba && !(w & 3) && !(h & 3);
+    glTexImage2D(GL_TEXTURE_2D, 0, dx ? GL_COMPRESSED_RGBA_S3TC_DXT5_EXT : GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    t->dxt = dx;
     g_texBytes += (size_t)w * h * 4;
+    g_texStored += (size_t)w * h * (dx ? 1 : 4);
     g_texCreated++;
     g_tex = nullptr;  // el lote debe volver a enlazar
     return t;
@@ -134,6 +143,7 @@ void destroyTexture(GfxTexture* t) {
     flush();
     glDeleteTextures(1, &t->id);
     g_texBytes -= (size_t)t->w * t->h * 4;
+    g_texStored -= (size_t)t->w * t->h * (t->dxt ? 1 : 4);
     delete t;
 }
 
@@ -162,4 +172,22 @@ void bindTarget(Target* t) {
 unsigned drawCalls() { return g_lastCalls; }
 unsigned vertices() { return g_lastVerts; }
 size_t textureBytes() { return g_texBytes; }
+size_t textureBytesStored() { return g_texStored; }
+void setDxt(bool on) { g_dxt = on; }
+bool dxt() { return g_dxt; }
+Pools pools() {
+    Pools p;
+    p.vramTotal = vglMemTotal(VGL_MEM_VRAM); p.vramFree = vglMemFree(VGL_MEM_VRAM);
+    p.ramTotal = vglMemTotal(VGL_MEM_RAM); p.ramFree = vglMemFree(VGL_MEM_RAM);
+    p.phyTotal = vglMemTotal(VGL_MEM_PHYCONT); p.phyFree = vglMemFree(VGL_MEM_PHYCONT);
+    p.cdlgTotal = vglMemTotal(VGL_MEM_BUDGET); p.cdlgFree = vglMemFree(VGL_MEM_BUDGET);
+    return p;
+}
+void logPools(const char* when) {
+    Pools p = pools();
+    const double M = 1048576.0;
+    LOGP("pools de vitaGL %s: VRAM %.1f/%.1f MiB libres | RAM %.1f/%.1f | PHYCONT %.1f/%.1f | CDLG %.1f/%.1f | texturas %.1f MiB (%.1f en memoria%s)",
+         when, p.vramFree / M, p.vramTotal / M, p.ramFree / M, p.ramTotal / M, p.phyFree / M, p.phyTotal / M, p.cdlgFree / M,
+         p.cdlgTotal / M, g_texBytes / M, g_texStored / M, g_dxt ? ", DXT5" : "");
+}
 }  // namespace gfx

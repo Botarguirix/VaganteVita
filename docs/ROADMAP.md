@@ -1,6 +1,6 @@
 # Roadmap de VaganteVita
 
-Actualizado: 17-12-2026. Fuentes: [VIABILIDAD](VIABILIDAD.md), [MAPA_CODIGO](MAPA_CODIGO.md), [ARRANQUE](ARRANQUE.md), [VERIFICADO](VERIFICADO.md).
+Actualizado: 17-12-2026. Bitácora de avances: [AVANCES](AVANCES.md). Fuentes: [VIABILIDAD](VIABILIDAD.md), [MAPA_CODIGO](MAPA_CODIGO.md), [ARRANQUE](ARRANQUE.md), [VERIFICADO](VERIFICADO.md).
 Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · ⬜ sin empezar.
 
 **Cómo está:** la capa de plataforma está casi cerrada y el prototipo se juega a 60 fps. La reconstrucción del juego original

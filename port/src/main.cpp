@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "log.h"
 #include "vra.h"
+#include "ini.h"
 #include "game/proto.h"
 #include <vitaGL.h>
 #include <psp2/display.h>
@@ -16,8 +17,82 @@
 #include <malloc.h>
 #include <cstring>
 #include <cstdlib>
+#include <cstdio>
+#include <string>
+#include <vector>
 
 #define DATA_DIR "ux0:data/vagante"
+#define CONFIG_INI DATA_DIR "/config/config.ini"
+
+// Configuración por defecto: se escribe la primera vez y el usuario la edita (los -*.cfg de prueba la sobrescriben).
+static const char kDefaultConfig[] =
+    "; VaganteVita: configuracion del port. Se lee al arrancar.\n"
+    "[juego]\n"
+    "; 1 = el piloto automatico juega solo\n"
+    "piloto = 0\n"
+    "; mundo fijo: numero de semilla (0 = aleatorio en cada arranque)\n"
+    "semilla = 0\n"
+    "; recorrido: segundos por piso antes de saltar a la salida (0 = apagado). Select lo hace a mano.\n"
+    "recorrido = 0\n"
+    "\n"
+    "[video]\n"
+    "minimapa = 1\n"
+    "; comprimir texturas a DXT5 al cargarlas (VRAM /4; puede ensuciar el pixel art)\n"
+    "dxt = 0\n"
+    "\n"
+    "[mando]\n"
+    "; cruz, circulo, cuadrado, triangulo, l, r\n"
+    "saltar = cruz\n"
+    "atacar = cuadrado\n";
+
+static int buttonIndex(const std::string& n, int def) {
+    static const char* names[] = {"cruz", "circulo", "cuadrado", "triangulo", "l", "r"};
+    for (int i = 0; i < 6; i++) if (n == names[i]) return i;
+    return def;
+}
+
+// Prueba de texturas (prueba-texturas-*.cfg): sube TODAS las imagenes de data.vra, primero en RGBA y despues en DXT5,
+// y mide tiempo, memoria y VRAM libre. Es la medida para decidir la estrategia de texturas de la fase 2.
+static void textureTest(Vra& vra) {
+    std::vector<std::string> pngs = vra.names(".png");
+    bool prevDxt = gfx::dxt();
+    gfx::logPools("antes de la prueba de texturas");
+    for (int pass = 0; pass < 2; pass++) {
+        gfx::setDxt(pass == 1);
+        std::vector<GfxTexture*> keep;
+        std::vector<uint8_t> raw;
+        uint64_t t0 = logNowUs(), readUs = 0;
+        size_t minVram = (size_t)-1, rawBytes = 0;
+        unsigned fails = 0, stopped = 0;
+        for (auto& n : pngs) {
+            uint64_t r0 = logNowUs();
+            if (!vra.read(n, raw)) { fails++; continue; }
+            readUs += logNowUs() - r0; rawBytes += raw.size();
+            GfxTexture* t = gfx::loadPng(raw.data(), raw.size());
+            if (!t) { fails++; continue; }
+            keep.push_back(t);
+            size_t v = gfx::pools().vramFree;
+            if (v < minVram) minVram = v;
+            if (v < 4u * 1048576u) { stopped = (unsigned)keep.size(); break; }   // no agotar la VRAM: parar y anotarlo
+        }
+        glFinish();
+        float ms = (logNowUs() - t0) / 1e3f;
+        LOGP("[texturas] %s: %u de %u imágenes en %.0f ms (lectura %.0f ms, %.1f MiB PNG) | %.1f MiB en RGBA, %.1f MiB en memoria | "
+             "VRAM libre mínima %.1f MiB%s | fallos %u", pass ? "DXT5" : "RGBA", (unsigned)keep.size(), (unsigned)pngs.size(), ms,
+             readUs / 1e3, rawBytes / 1048576.0, gfx::textureBytes() / 1048576.0, gfx::textureBytesStored() / 1048576.0,
+             minVram / 1048576.0, stopped ? " (PARADA: VRAM casi agotada)" : "", fails);
+        gfx::logPools(pass ? "con todas las texturas en DXT5" : "con todas las texturas en RGBA");
+        for (auto* t : keep) gfx::destroyTexture(t);
+        // vitaGL libera la VRAM unos frames después de borrar (build 044: la pasada DXT5 no tuvo sitio): presentar
+        // frames vacíos hasta que vuelva la VRAM, como mucho 3 s
+        size_t want = gfx::pools().vramTotal - 24u * 1048576u;
+        uint64_t g0 = logNowUs();
+        while (gfx::pools().vramFree < want && logNowUs() - g0 < 3000000) { gfx::beginFrame(); gfx::endFrame(); }
+        LOGP("[texturas] VRAM devuelta en %.0f ms (%.1f MiB libres)", (logNowUs() - g0) / 1e3, gfx::pools().vramFree / 1048576.0);
+    }
+    gfx::setDxt(prevDxt);
+    gfx::logPools("tras liberar la prueba de texturas");
+}
 Vra* g_vra = nullptr;
 
 int _newlib_heap_size_user = 160 * 1024 * 1024;
@@ -44,9 +119,28 @@ int main() {
     }
     audio::init();
     static proto::Game game;
+    // config.ini (lector propio de .ini): se crea con los valores por defecto si no existe
+    sceIoMkdir(DATA_DIR "/config", 0777);
+    static Ini cfg;
+    if (!cfg.load(CONFIG_INI)) {
+        FILE* f = fopen(CONFIG_INI, "wb");
+        if (f) { fwrite(kDefaultConfig, 1, sizeof kDefaultConfig - 1, f); fclose(f); }
+        cfg.loadFromMemory(kDefaultConfig, sizeof kDefaultConfig - 1);
+        LOGI("config: creado " CONFIG_INI " con los valores por defecto");
+    }
+    game.fixedSeed = (uint32_t)cfg.getInt("juego", "semilla", 0);
+    game.tourSecs = cfg.getFloat("juego", "recorrido", 0);
+    game.showMinimap = cfg.getBool("video", "minimapa", true);
+    game.jumpButton = buttonIndex(cfg.get("mando", "saltar", "cruz"), 0);
+    game.attackButton = buttonIndex(cfg.get("mando", "atacar", "cuadrado"), 2);
+    gfx::setDxt(cfg.getBool("video", "dxt", false));
+    LOGI("config: %u valores leídos (piloto %d, semilla %u, recorrido %.0f s, minimapa %d, dxt %d, saltar %d, atacar %d)",
+         (unsigned)cfg.size(), (int)cfg.getBool("juego", "piloto", false), game.fixedSeed, game.tourSecs, (int)game.showMinimap,
+         (int)gfx::dxt(), game.jumpButton, game.attackButton);
+    bool texTest = false;
     // Piloto automático si hay algún ux0:data/vagante/piloto-*.cfg (el agente sube uno nuevo en cada partida y
     // al terminar lo renombra: no se puede sobrescribir ni reutilizar un nombre enviado a la papelera).
-    bool autoplay = false;
+    bool autoplay = cfg.getBool("juego", "piloto", false);
     SceUID dd = sceIoDopen(DATA_DIR);
     if (dd >= 0) {
         SceIoDirent de;
@@ -61,6 +155,7 @@ int main() {
                 game.fixedSeed = strtoul(buf, nullptr, 10) ? (uint32_t)strtoul(buf, nullptr, 10) : 12345u;
                 LOGI("mundo fijo por %s: semilla %u", de.d_name, game.fixedSeed);
             }
+            else if (!strncmp(de.d_name, "prueba-texturas-", 16)) { texTest = true; LOGI("prueba de texturas activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recorrido-", 10)) {
                 // recorrido: el archivo dice cuántos segundos quedarse en cada piso (20 si está vacío)
                 char path[256], buf[16] = {0};
@@ -75,6 +170,8 @@ int main() {
     LOGI("modo: %s", autoplay ? "piloto automático" : "manual");
     game.init(autoplay);
     logMemory("tras cargar el prototipo");
+    gfx::logPools("tras cargar el prototipo");
+    if (texTest) textureTest(vra);
 
     uint64_t last = logNowUs(), acc = 0, worst = 0;
     double sumLogic = 0, sumDraw = 0, maxLogic = 0;
@@ -106,10 +203,13 @@ int main() {
                  gfx::vertices(), mix, audio::mixCore(), audio::underruns(), bound);
             LOGI("jugador: piso %u, x %.0f y %.0f, %s, vida %d | superados %u, bajas %u, muertes %u, golpes %u, enemigos vivos %u | piloto: camino %u, replanes %u, atascos %u, sin camino %u, desvíos %u", game.floorNum(), game.playerPos().x, game.playerPos().y, game.playerOnGround() ? "suelo" : "aire", game.playerHp(), game.floorsCleared, game.kills, game.deaths, game.hitsTaken, game.enemiesAlive(), (unsigned)game.bot.pathLen(), game.bot.replans, game.bot.stuck, game.bot.noPath, game.bot.offPath);
             acc = worst = 0; frames = 0; sumLogic = sumDraw = maxLogic = 0;
+            static unsigned windows = 0;
+            if (++windows % 12 == 0) gfx::logPools("en juego");   // cada minuto
         }
         // la espera de sincronía la hace vglSwapBuffers (antes se esperaba dos veces → frames de 33 ms)
     }
     logMemory("al salir");
+    gfx::logPools("al salir");
     audio::shutdown();
     logClose();
     sceKernelExitProcess(0);
