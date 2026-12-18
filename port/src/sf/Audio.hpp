@@ -59,13 +59,16 @@ protected:
 class SoundBuffer {
 public:
     bool loadFromFile(const std::string& vraName);
-    bool loadFromMemory(const void* d, size_t n) { return sb_.loadWav((const uint8_t*)d, n); }
-    unsigned getChannelCount() const { return sb_.channels; }
-    unsigned getSampleRate() const { return sb_.rate; }
-    Time getDuration() const { return Time(sb_.channels && sb_.rate ? (int64_t)sb_.pcm.size() * 1000000 / sb_.channels / sb_.rate : 0); }
-    const ::SoundBuffer& native() const { return sb_; }
+    bool loadFromMemory(const void* d, size_t n) { ext_ = nullptr; return sb_.loadWav((const uint8_t*)d, n); }
+    bool fromResource(const std::string& vraName);   // el del ResourceManager, sin copiarlo; false si aún no está
+    unsigned getChannelCount() const { return native().channels; }
+    unsigned getSampleRate() const { return native().rate; }
+    Time getDuration() const { const ::SoundBuffer& b = native();
+                               return Time(b.channels && b.rate ? (int64_t)b.pcm.size() * 1000000 / b.channels / b.rate : 0); }
+    const ::SoundBuffer& native() const { return ext_ ? *ext_ : sb_; }
 private:
     ::SoundBuffer sb_;
+    const ::SoundBuffer* ext_ = nullptr;
 };
 
 class Sound : public SoundSource {

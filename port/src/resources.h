@@ -28,6 +28,11 @@ bool init(Vra* vra);
 void shutdown();
 // Encola todas las imágenes .png cuyo nombre empieza por prefix. Devuelve cuántas se encolaron.
 unsigned request(const std::string& prefix);
+// Encola una lista fija de archivos (.png/.wav) como un grupo con nombre key (nombre de su caché DXT5). Quedan fijos:
+// release() por prefijo no los borra, porque el juego guarda sus punteros.
+void requestFiles(const std::string& key, const std::vector<std::string>& files);
+// Bloquea (subiendo sin límite) hasta que name esté listo o pase timeoutMs. Solo para el arranque.
+bool waitFor(const std::string& name, double timeoutMs);
 // Sube a la GPU lo descodificado, como mucho budgetMs (siempre al menos una). Llamar una vez por frame.
 void pump(double budgetMs);
 // true si no queda nada pendiente (ni en cola ni por subir)

@@ -133,6 +133,7 @@ public:
     bool create(unsigned w, unsigned h);
     bool loadFromMemory(const void* data, size_t size, const IntRect& area = IntRect());
     bool loadFromFile(const std::string& vraName, const IntRect& area = IntRect());  // nombre dentro de data.vra
+    bool fromResource(const std::string& vraName);   // la del ResourceManager, sin copiarla (no es suya); false si aún no está
     void update(const uint8_t* rgba, unsigned w, unsigned h, unsigned x, unsigned y);
     void update(const uint8_t* rgba) { update(rgba, size_.x, size_.y, 0, 0); }
     Vector2u getSize() const { return size_; }

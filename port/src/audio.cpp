@@ -79,6 +79,7 @@ struct Music {
 SceUID g_decThread = -1;
 std::atomic<bool> g_decRun{false};
 std::atomic<uint32_t> g_underruns{0};
+std::atomic<uint32_t> g_sfxPlayed{0}, g_sfxDone{0};   // efectos lanzados / mezclados hasta el final
 bool g_decLib = false;
 
 // Decodifica la siguiente trama ADTS en g_m.buf. Devuelve frames estéreo o 0 al final.
@@ -184,7 +185,7 @@ int mixThread(SceSize, void*) {
             const int16_t* s = sb->pcm.data();
             for (int i = 0; i < GRAIN; i++) {
                 uint32_t f = v.pos16 >> 16;
-                if (f >= frames) { v.sb = nullptr; break; }
+                if (f >= frames) { v.sb = nullptr; g_sfxDone++; break; }
                 int32_t l, r;
                 if (sb->channels == 1) l = r = s[f]; else { l = s[f * 2]; r = s[f * 2 + 1]; }
                 acc[i * 2] += (l * v.vl) >> 12;
@@ -247,6 +248,7 @@ int play(const SoundBuffer* sb, float vol, float pan, float pitch) {
         v.vl = (int16_t)(vol * (pan > 0 ? 1 - pan : 1) * 4096);
         v.vr = (int16_t)(vol * (pan < 0 ? 1 + pan : 1) * 4096);
         v.sb = sb;
+        g_sfxPlayed++;
         return i;
     }
     return -1;
@@ -311,6 +313,8 @@ bool playMusicAac(const char* path, bool loop, float vol) {
     return true;
 }
 unsigned underruns() { return g_underruns; }
+unsigned sfxPlayed() { return g_sfxPlayed; }
+unsigned sfxDone() { return g_sfxDone; }
 float hwDecodeUsPerFrame() { return g_m.hwFrames ? (float)g_m.hwUs / g_m.hwFrames : 0.f; }
 
 void stopMusic() {

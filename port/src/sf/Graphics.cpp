@@ -1,6 +1,7 @@
 #include "Graphics.hpp"
 #include "../log.h"
 #include "../vra.h"
+#include "../resources.h"
 #include <algorithm>
 
 extern Vra* g_vra;  // data.vra del usuario, abierto en main
@@ -69,6 +70,13 @@ bool Texture::loadFromFile(const std::string& name, const IntRect& area) {
     if (n.compare(0, 2, "./") == 0) n = n.substr(2);
     if (!g_vra || !g_vra->read(n, b)) { LOGE("[I/O] no está en data.vra: %s", name.c_str()); return false; }
     return loadFromMemory(b.data(), b.size(), area);
+}
+bool Texture::fromResource(const std::string& name) {
+    GfxTexture* t = res::get(name);
+    if (!t) return false;
+    if (owned_ && tex_ && tex_ != t) gfx::destroyTexture(tex_);
+    adopt(t, false);
+    return true;
 }
 void Texture::update(const uint8_t* rgba, unsigned w, unsigned h, unsigned x, unsigned y) {
     if (tex_) gfx::updateTexture(tex_, x, y, w, h, rgba);

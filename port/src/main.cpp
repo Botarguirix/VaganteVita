@@ -177,16 +177,16 @@ int main() {
         sceIoDclose(dd);
     }
     LOGI("modo: %s", autoplay ? "piloto automático" : "manual");
-    game.init(autoplay);
+    res::init(&vra);
+    res::setDxt(gfx::dxt());   // [video] dxt = 1 → caché DXT5 por grupo en ux0
+    game.init(autoplay);   // el prototipo pide sus texturas y sonidos al ResourceManager
     logMemory("tras cargar el prototipo");
     gfx::logPools("tras cargar el prototipo");
     if (texTest) textureTest(vra);
-    res::init(&vra);
     // Prueba de ResourceManager (recursos-*.cfg): a los 5 s de partida pide lo que usaría el juego al entrar en un acto
     // (clase, interfaz, objetos, efectos, decorados) y lo carga mientras se juega; registra tiempos, frames y VRAM.
     static const char* kResGroups[] = {"gfx/classes/knight/", "gfx/gui/", "gfx/items/", "gfx/fx/", "gfx/doodads/",
                                        "sfx/player/", "sfx/menu/", "sfx/enemy/act1/"};
-    res::setDxt(gfx::dxt());   // [video] dxt = 1 → caché DXT5 por grupo en ux0
     int resPhase = 0;
     bool resPools = false;
     uint64_t resShowUntil = 0;               // 0 esperando, 1 cargando, 2 hecho
@@ -270,8 +270,8 @@ int main() {
             const char* bound = fps >= 59.f ? "dentro de 16,7 ms"
                               : (lg + dr > 14.f ? "CPU-bound: hilo principal (lógica+lote)" : "GPU-bound: relleno o envío");
             LOGP("fps %.1f, frame máx %.1f ms | lógica %.2f ms (máx %.2f), lote %.2f ms, %u llamadas, %u vértices | "
-                 "audio %.2f ms núcleo %d, cortes %u [%s]", fps, worst / 1e3, lg, maxLogic, dr, gfx::drawCalls(),
-                 gfx::vertices(), mix, audio::mixCore(), audio::underruns(), bound);
+                 "audio %.2f ms núcleo %d, cortes %u, efectos %u/%u sonados [%s]", fps, worst / 1e3, lg, maxLogic, dr, gfx::drawCalls(),
+                 gfx::vertices(), mix, audio::mixCore(), audio::underruns(), audio::sfxDone(), audio::sfxPlayed(), bound);
             LOGI("jugador: piso %u, x %.0f y %.0f, %s, vida %d | superados %u, bajas %u, muertes %u, golpes %u, enemigos vivos %u | piloto: camino %u, replanes %u, atascos %u, sin camino %u, desvíos %u", game.floorNum(), game.playerPos().x, game.playerPos().y, game.playerOnGround() ? "suelo" : "aire", game.playerHp(), game.floorsCleared, game.kills, game.deaths, game.hitsTaken, game.enemiesAlive(), (unsigned)game.bot.pathLen(), game.bot.replans, game.bot.stuck, game.bot.noPath, game.bot.offPath);
             acc = worst = 0; frames = 0; sumLogic = sumDraw = maxLogic = 0;
             static unsigned windows = 0;

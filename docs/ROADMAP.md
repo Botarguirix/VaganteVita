@@ -44,7 +44,9 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 2. ✅ **`ResourceManager`** (060): imágenes de `data.vra` en segundo plano en el núcleo 2, subida a la GPU de ~1 ms por
    frame y por franjas; 621 imágenes en 3 s jugando, frame máx. 19,4 ms, 0 cortes.
    ✅ 061–066: sonidos `.wav` y **caché DXT5 propia por grupo** en ux0 (1,8 s y 10 MiB de VRAM en vez de 3,7 s y 25 MiB).
-   Falta: usarlo desde el juego (el prototipo aún carga por su cuenta) y comprobar si 64 MiB de pool RAM bastan.
+   ✅ 067–069: **el prototipo carga con él** (texturas y sonidos enlazados sin copiar; listo 1,0 s después de empezar con la
+   caché DXT5; música del título a los 2,36 s; sonidos verificados en el mezclador).
+   Falta: medir un acto completo cargado por grupos y si 64 MiB de pool RAM bastan.
 3. ⏸ `GameEngine`, entidades y colisiones: **pendiente de decidir el enfoque**. No se traducirá el código descompilado del
    juego; la opción es un motor propio que use tus datos en tiempo de ejecución y las cifras ya documentadas.
 4. `Config` e `Input` sobre el lector de `.ini`.
@@ -74,8 +76,9 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 
 ## Herramientas de prueba (en la consola)
 - `piloto-*.cfg`: piloto automático. `recorrido-*.cfg`: teletransporte a la salida cada N segundos (Select a mano). `semilla-*.cfg`: mundo fijo.
-  Desde el PC: `RECORRIDO=n SEMILLA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  `dxt-*.cfg`: texturas en DXT5. `recursos-*.cfg`: prueba de carga de grupos del ResourceManager.
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
 1. Decidir el enfoque del hito 3 (motor propio).
-2. Pasar el prototipo a `ResourceManager` (texturas y sonidos) y medir un acto completo.
+2. Medir un acto completo cargado por grupos con el `ResourceManager` (y el pool RAM de 64 MiB).

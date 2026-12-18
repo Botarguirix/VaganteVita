@@ -1,6 +1,7 @@
 #include "Audio.hpp"
 #include "../log.h"
 #include "../vra.h"
+#include "../resources.h"
 #include <vector>
 
 extern Vra* g_vra;
@@ -17,7 +18,14 @@ static std::string vraPath(const std::string& n) { return n.compare(0, 2, "./") 
 bool SoundBuffer::loadFromFile(const std::string& name) {
     std::vector<uint8_t> b;
     if (!g_vra || !g_vra->read(vraPath(name), b)) { LOGE("[I/O] sonido no está en data.vra: %s", name.c_str()); return false; }
+    ext_ = nullptr;
     return sb_.loadWav(b.data(), b.size());
+}
+bool SoundBuffer::fromResource(const std::string& name) {
+    const ::SoundBuffer* s = res::sound(name);
+    if (!s) return false;
+    ext_ = s;
+    return true;
 }
 
 void Sound::play() {

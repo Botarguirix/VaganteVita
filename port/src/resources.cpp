@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "log.h"
 #include "vra.h"
+#include <unordered_set>
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/threadmgr.h>
@@ -33,10 +34,12 @@ Vra* g_vra = nullptr;
 SceUID g_mtx = -1, g_sema = -1, g_thread = -1;
 volatile bool g_run = false;
 bool g_dxtMode = false;
-std::deque<std::string> g_prefixes;      // grupos pedidos (hilo de carga)
+struct Job { std::string key; std::vector<std::string> files; };   // files vacío → todo lo que empieza por key
+std::deque<Job> g_prefixes;              // grupos pedidos (hilo de carga)
 std::deque<Decoded*> g_ready;            // listos para subir (hilo principal)
 std::unordered_map<std::string, GfxTexture*> g_tex;
 std::unordered_map<std::string, ::SoundBuffer*> g_snd;
+std::unordered_set<std::string> g_pinned;   // de requestFiles: release() por prefijo no las toca
 Stats g_st;
 volatile int g_busy = 0;
 bool g_pendingPart = false;
@@ -90,15 +93,24 @@ bool readCache(const std::string& prefix, const std::vector<std::string>& names)
     return true;
 }
 
-void loadGroup(const std::string& prefix) {
+void loadGroup(const Job& job) {
+    const std::string& prefix = job.key;
     uint64_t t0 = logNowUs();
     std::vector<std::string> png, wav;
-    g_vra->forEach([&](const std::string& s) {
+    auto add = [&](const std::string& s) {
         size_t L = s.size();
-        if (L < 5 || s.compare(0, prefix.size(), prefix)) return;
+        if (L < 5) return;
         if (!s.compare(L - 4, 4, ".png")) png.push_back(s);
         else if (!s.compare(L - 4, 4, ".wav")) wav.push_back(s);
-    });
+    };
+    if (job.files.empty()) {
+        g_vra->forEach([&](const std::string& s) { if (!s.compare(0, prefix.size(), prefix)) add(s); });
+    } else {
+        for (auto& f : job.files) {
+            if (g_vra->find(f)) add(f);
+            else { Lock l; g_st.failed++; LOGE("[recursos] no está en data.vra: %s", f.c_str()); }
+        }
+    }
     { Lock l; g_st.queued += png.size() + wav.size(); g_st.requestMs += (logNowUs() - t0) / 1e3; }
 
     std::vector<uint8_t> file;
@@ -157,9 +169,9 @@ int loader(SceSize, void*) {
     while (g_run) {
         sceKernelWaitSema(g_sema, 1, nullptr);
         if (!g_run) break;
-        std::string pre;
-        { Lock l; if (g_prefixes.empty()) continue; pre = g_prefixes.front(); g_prefixes.pop_front(); g_busy = 1; }
-        loadGroup(pre);
+        Job job;
+        { Lock l; if (g_prefixes.empty()) continue; job = std::move(g_prefixes.front()); g_prefixes.pop_front(); g_busy = 1; }
+        loadGroup(job);
         Lock l; g_busy = 0;
     }
     return sceKernelExitDeleteThread(0);
@@ -192,11 +204,31 @@ void shutdown() {
     g_ready.clear();
 }
 
-unsigned request(const std::string& prefix) {
-    if (!g_run) { loadGroup(prefix); return 0; }
-    { Lock l; g_prefixes.push_back(prefix); g_busy = 1; }
+static void enqueue(Job job) {
+    if (!g_run) { loadGroup(job); return; }
+    { Lock l; g_prefixes.push_back(std::move(job)); g_busy = 1; }
     sceKernelSignalSema(g_sema, 1);
+}
+
+unsigned request(const std::string& prefix) {
+    enqueue(Job{prefix, {}});
     return 0;   // se cuentan en stats().queued cuando el hilo de carga los encuentra
+}
+
+void requestFiles(const std::string& key, const std::vector<std::string>& files) {
+    if (files.empty()) return;
+    for (auto& f : files) g_pinned.insert(f);
+    enqueue(Job{key, files});
+}
+
+bool waitFor(const std::string& name, double timeoutMs) {
+    uint64_t t0 = logNowUs();
+    while (!g_tex.count(name) && !g_snd.count(name)) {
+        if ((logNowUs() - t0) / 1e3 > timeoutMs) return false;
+        pump(50.0);
+        if (!g_tex.count(name) && !g_snd.count(name)) sceKernelDelayThread(500);
+    }
+    return true;
 }
 
 void pump(double budgetMs) {
@@ -215,8 +247,8 @@ void pump(double budgetMs) {
             partRow += rows;
             if (partRow >= part->h) {
                 GfxTexture*& slot = g_tex[part->name];
-                if (slot) gfx::destroyTexture(slot);
-                slot = partTex;
+                if (slot) gfx::destroyTexture(partTex);   // ya estaba: se queda la de antes (alguien puede tenerla)
+                else slot = partTex;
                 g_st.uploaded++; g_st.bytesRgba += (size_t)part->w * part->h * 4;
                 delete part; part = nullptr; partTex = nullptr;
             }
@@ -226,7 +258,8 @@ void pump(double budgetMs) {
         { Lock l; if (g_ready.empty()) break; d = g_ready.front(); g_ready.pop_front(); }
         if (d->kind == K_WAV) {
             ::SoundBuffer*& slot = g_snd[d->name];
-            delete slot; slot = d->snd;
+            if (slot) delete d->snd;   // ya estaba: se queda el de antes (puede estar sonando)
+            else slot = d->snd;
             g_st.sounds++;
             delete d;
             continue;
@@ -235,7 +268,7 @@ void pump(double budgetMs) {
             part = d; partRow = 0; partTex = gfx::createTexture(d->w, d->h, nullptr); continue;
         }
         GfxTexture*& slot = g_tex[d->name];
-        if (slot) gfx::destroyTexture(slot);
+        if (slot) { delete d; continue; }   // ya estaba: se queda la de antes
         slot = d->kind == K_DXT5 ? gfx::createTextureDxt5(d->w, d->h, d->data.data()) : gfx::createTexture(d->w, d->h, d->data.data());
         g_st.uploaded++; g_st.bytesRgba += (size_t)d->w * d->h * 4;
         if (d->kind == K_DXT5) g_st.dxtImages++;
@@ -263,11 +296,11 @@ const ::SoundBuffer* sound(const std::string& name) { auto it = g_snd.find(name)
 unsigned release(const std::string& prefix) {
     unsigned n = 0;
     for (auto it = g_tex.begin(); it != g_tex.end();) {
-        if (!it->first.compare(0, prefix.size(), prefix)) { gfx::destroyTexture(it->second); it = g_tex.erase(it); n++; }
+        if (!it->first.compare(0, prefix.size(), prefix) && !g_pinned.count(it->first)) { gfx::destroyTexture(it->second); it = g_tex.erase(it); n++; }
         else ++it;
     }
     for (auto it = g_snd.begin(); it != g_snd.end();) {
-        if (!it->first.compare(0, prefix.size(), prefix)) { delete it->second; it = g_snd.erase(it); n++; }
+        if (!it->first.compare(0, prefix.size(), prefix) && !g_pinned.count(it->first)) { delete it->second; it = g_snd.erase(it); n++; }
         else ++it;
     }
     return n;

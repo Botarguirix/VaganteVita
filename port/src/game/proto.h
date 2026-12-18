@@ -145,13 +145,17 @@ private:
     unsigned floor_ = 0;
     bool prevX_ = false, prevStart_ = false, prevSelect_ = false;
     float titleT_ = 0, deadT_ = 0, floorT_ = 0;
+    bool resReady_ = false;   // texturas y sonidos del prototipo ya enlazados desde el ResourceManager
+    uint64_t resT0_ = 0;
+    bool bindResources();
 };
 
 struct Assets {
     sf::Texture tiles[5];
     sf::Texture idle, walk, jump, fall, swing, slash, spikes, climb, exitDoor;
     sf::Texture ratRun, ratDead, slimeStand, slimeJump, bat;
-    bool load();
+    void request();                  // las pide al ResourceManager (núcleo 2)
+    bool bind(bool loadMissing);     // las enlaza si ya están; loadMissing: las que falten, a la antigua (hilo principal)
 };
 Assets& assets();
 void startRoomsLoad();

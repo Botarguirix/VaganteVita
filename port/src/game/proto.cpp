@@ -3,6 +3,7 @@
 #include "../log.h"
 #include "../vra.h"
 #include "../gfx.h"
+#include "../resources.h"
 #include <vitaGL.h>
 #include <algorithm>
 #include <cmath>
@@ -17,24 +18,35 @@ namespace proto {
 static const char* kTileFiles[5] = {"gfx/tiles-background.png", "gfx/tiles-farground.png", "gfx/tiles-midground.png",
                                     "gfx/tiles-foreground.png", "gfx/tiles-closeground.png"};
 Assets& assets() { static Assets a; return a; }
-bool Assets::load() {
-    bool ok = true;
-    for (int i = 0; i < 5; i++) ok &= tiles[i].loadFromFile(kTileFiles[i]);
-    ok &= walk.loadFromFile("gfx/classes/knight/1/walk.png");
-    ok &= jump.loadFromFile("gfx/classes/knight/1/jump.png");
-    ok &= fall.loadFromFile("gfx/classes/knight/1/fall.png");
-    ok &= idle.loadFromFile("gfx/classes/knight/1/stand.png");
-    ok &= exitDoor.loadFromFile("gfx/doodads/exit.png");
-    ok &= climb.loadFromFile("gfx/classes/knight/1/climb.png");
-    ok &= swing.loadFromFile("gfx/classes/knight/1/swing.png");
-    ok &= slash.loadFromFile("gfx/fx/slash.png");
-    ok &= spikes.loadFromFile("gfx/traps/spikes.png");
-    ok &= ratRun.loadFromFile("gfx/monster/rat/run.png");
-    ok &= ratDead.loadFromFile("gfx/monster/rat/dead.png");
-    ok &= slimeStand.loadFromFile("gfx/monster/slime/stand.png");
-    ok &= slimeJump.loadFromFile("gfx/monster/slime/jump.png");
-    ok &= bat.loadFromFile("gfx/monster/bat/bat.png");
-    return ok;
+// Las texturas del prototipo, por nombre en data.vra. Se cargan en el núcleo 2 (ResourceManager) mientras se ve el
+// título y se enlazan sin copiarlas cuando están todas.
+static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
+    Assets& a = assets();
+    std::vector<std::pair<sf::Texture*, const char*>> v;
+    for (int i = 0; i < 5; i++) v.push_back({&a.tiles[i], kTileFiles[i]});
+    v.insert(v.end(), {{&a.walk, "gfx/classes/knight/1/walk.png"}, {&a.jump, "gfx/classes/knight/1/jump.png"},
+                       {&a.fall, "gfx/classes/knight/1/fall.png"}, {&a.idle, "gfx/classes/knight/1/stand.png"},
+                       {&a.exitDoor, "gfx/doodads/exit.png"}, {&a.climb, "gfx/classes/knight/1/climb.png"},
+                       {&a.swing, "gfx/classes/knight/1/swing.png"}, {&a.slash, "gfx/fx/slash.png"},
+                       {&a.spikes, "gfx/traps/spikes.png"}, {&a.ratRun, "gfx/monster/rat/run.png"},
+                       {&a.ratDead, "gfx/monster/rat/dead.png"}, {&a.slimeStand, "gfx/monster/slime/stand.png"},
+                       {&a.slimeJump, "gfx/monster/slime/jump.png"}, {&a.bat, "gfx/monster/bat/bat.png"}});
+    return v;
+}
+void Assets::request() {
+    std::vector<std::string> names;
+    for (auto& e : assetList()) names.push_back(e.second);
+    res::requestFiles("proto/texturas", names);
+}
+bool Assets::bind(bool loadMissing) {
+    bool all = true;
+    for (auto& e : assetList()) {
+        if (e.first->native()) continue;
+        if (e.first->fromResource(e.second)) continue;
+        if (loadMissing && e.first->loadFromFile(e.second)) { LOGE("[recursos] %s cargada en el hilo principal", e.second); continue; }
+        all = false;
+    }
+    return all;
 }
 
 // Tabla de salas de un acto: clave de salidas (1 izq, 2 arriba, 4 der, 8 abajo) → variantes de 10x8 teselas × 6 valores.
@@ -796,9 +808,9 @@ void Game::drawEnemies() {
 // ---------------- juego ----------------
 bool Game::init(bool ap) {
     autoplay = ap;
-    uint64_t t0 = logNowUs();
-    bool ok = assets().load();
-    LOGP("texturas del prototipo: %s, %.0f ms [CPU-bound: decodificar PNG en la consola]", ok ? "ok" : "FALTAN", (logNowUs() - t0) / 1e3);
+    // El título se pide primero y se espera (una imagen); el resto se carga en el núcleo 2 mientras se ve el título.
+    resT0_ = logNowUs();
+    res::requestFiles("proto/titulo", {"gfx/gui/title.png"});
     font_.loadFromFile("gfx/font/Tiny_04b.ttf");
     text_.setFont(font_); text_.setCharacterSize(8); text_.setOutlineThickness(1);
     // Precargar el atlas: cada carácter nuevo a mitad de partida (p. ej. el primer "7" en las bajas) se subía con
@@ -812,14 +824,13 @@ bool Game::init(bool ap) {
         }
         LOGP("atlas de la fuente precargado: %.1f ms", (logNowUs() - tg) / 1e3);
     }
-    title_.loadFromFile("gfx/gui/title.png");
+    {
+        uint64_t tt = logNowUs();
+        bool ok = res::waitFor("gfx/gui/title.png", 3000) && title_.fromResource("gfx/gui/title.png");
+        if (!ok) { LOGE("[recursos] el título no llegó a tiempo: se carga en el hilo principal"); title_.loadFromFile("gfx/gui/title.png"); }
+        LOGP("título desde el ResourceManager: %.1f ms", (logNowUs() - tt) / 1e3);
+    }
     music_.setLoop(true); music_.setVolume(70);
-    struct { sf::SoundBuffer* b; sf::Sound* s; const char* f; } snd[] = {
-        {&sConfirm_, &confirm_, "sfx/menu/confirm1.wav"}, {&sJump_, &jump_, "sfx/player/jump1.wav"},
-        {&sLand_, &land_, "sfx/player/land1.wav"}, {&sSwing_, &swing_, "sfx/player/swing_weapon1.wav"},
-        {&sHitE_, &hitE_, "sfx/player/blade_hit1.wav"}, {&sHurt_, &hurt_, "sfx/player/hurt1.wav"},
-        {&sSlimeDie_, &die_, "sfx/enemy/act1/slime_death.wav"}, {&sBatHurt_, &batHurt_, "sfx/enemy/act1/bat_hurt.wav"}};
-    for (auto& s : snd) { s.b->loadFromFile(s.f); s.s->setBuffer(*s.b); }
     // Mundo: como el original (GameEngine::levelSeed, que siembra el generador antes de cada generateFloor), todo el
     // piso sale de una semilla. Con semilla-*.cfg el mundo es siempre el mismo; si no, cambia en cada arranque.
     seed_ = fixedSeed ? fixedSeed : (uint32_t)logNowUs() | 1;
@@ -835,10 +846,8 @@ bool Game::init(bool ap) {
         window.clear(sf::Color::Black);
         sf::RectangleShape r(sf::Vector2f(8, 8)); r.setOutlineThickness(1); window.draw(r);
         step("rectángulo sin textura");
-        sf::Sprite t(assets().tiles[0]); window.draw(t);
-        step("primer sprite con textura (tesela 16x16)");
         sf::Sprite s(title_); window.draw(s);
-        step("sprite del título");
+        step("primer sprite con textura (título)");
         text_.setString("Calentando"); window.draw(text_);
         step("texto");
         LOGP("calentamiento de shaders: %.0f ms (frame oculto)", (logNowUs() - tw) / 1e3);
@@ -850,10 +859,43 @@ bool Game::init(bool ap) {
     { uint64_t tm = logNowUs();
       if (music_.openFromFile("sfx/title_theme.ogg")) music_.play();
       LOGP("música del título en marcha en %.1f ms", (logNowUs() - tm) / 1e3); }
+    // Texturas y sonidos del prototipo: al ResourceManager, después del calentamiento y la música (mismo motivo).
+    assets().request();
+    res::requestFiles("proto/sonidos", {"sfx/menu/confirm1.wav", "sfx/player/jump1.wav", "sfx/player/land1.wav",
+                                        "sfx/player/swing_weapon1.wav", "sfx/player/blade_hit1.wav", "sfx/player/hurt1.wav",
+                                        "sfx/enemy/act1/slime_death.wav", "sfx/enemy/act1/bat_hurt.wav"});
     startRoomsLoad();
     g_floorMaker.start();
     g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
-    return ok;
+    return title_.native() != nullptr;
+}
+
+// Enlaza texturas y sonidos cuando el ResourceManager los tiene todos. Si ya no queda nada pendiente y aun así falta
+// algo, lo carga a la antigua para no quedarse en el título.
+bool Game::bindResources() {
+    if (resReady_) return true;
+    static const struct { sf::SoundBuffer Game::*b; sf::Sound Game::*s; const char* f; } kSnd[] = {
+        {&Game::sConfirm_, &Game::confirm_, "sfx/menu/confirm1.wav"}, {&Game::sJump_, &Game::jump_, "sfx/player/jump1.wav"},
+        {&Game::sLand_, &Game::land_, "sfx/player/land1.wav"}, {&Game::sSwing_, &Game::swing_, "sfx/player/swing_weapon1.wav"},
+        {&Game::sHitE_, &Game::hitE_, "sfx/player/blade_hit1.wav"}, {&Game::sHurt_, &Game::hurt_, "sfx/player/hurt1.wav"},
+        {&Game::sSlimeDie_, &Game::die_, "sfx/enemy/act1/slime_death.wav"},
+        {&Game::sBatHurt_, &Game::batHurt_, "sfx/enemy/act1/bat_hurt.wav"}};
+    bool late = res::idle();
+    bool all = assets().bind(late);
+    for (auto& k : kSnd) {
+        sf::SoundBuffer& b = this->*k.b;
+        if (b.native().pcm.empty()) {
+            if (!b.fromResource(k.f) && !(late && b.loadFromFile(k.f))) { all = false; continue; }
+            (this->*k.s).setBuffer(b);
+        }
+    }
+    if (!all) return false;
+    resReady_ = true;
+    const res::Stats& st = res::stats();
+    LOGP("recursos del prototipo listos en %.0f ms desde el arranque del juego (%u imágenes, %u en DXT5, %u sonidos, "
+         "%u fallos, caché %u leídas / %u escritas)", (logNowUs() - resT0_) / 1e3, st.uploaded, st.dxtImages, st.sounds,
+         st.failed, st.cacheHits, st.cacheWrites);
+    return true;
 }
 
 void Game::newFloor() {
@@ -915,7 +957,8 @@ void Game::frame(float dt) {
     bool select = sf::Joystick::isButtonPressed(0, 6);
     if (state_ == Title) {
         titleT_ += dt;
-        if (((x && !prevX_) || (autoplay && titleT_ > 2.f)) && roomsReady()) { confirm_.play(); state_ = Playing; newFloor(); }
+        bindResources();
+        if (((x && !prevX_) || (autoplay && titleT_ > 2.f)) && roomsReady() && resReady_) { confirm_.play(); state_ = Playing; newFloor(); }
     } else if (state_ == Dead) {
         deadT_ += dt;
         if (deadT_ > 2.5f && ((x && !prevX_) || autoplay)) { state_ = Playing; floor_ = 0; seed_ = fixedSeed ? fixedSeed : restartSeed_; newFloor(); }

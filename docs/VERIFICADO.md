@@ -145,3 +145,14 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Caché DXT5**, VISTO: primera vez 8,7 s y escribe 5 grupos; segunda vez la lee (5 MiB en 0,6 s) y todo carga en 1,8 s.
   VRAM 68,9 MiB libres frente a 58,5 en RGBA. Se ve igual que RGBA (capturas 064 y 066).
 - **Frames y audio** durante la carga: máx. 18,4–19,5 ms, 0 cortes en 061–066.
+
+## Builds 067–069: el prototipo carga con el ResourceManager (18-12-2026, .48)
+- **Texturas del prototipo desde el ResourceManager**, VISTO 067 (RGBA) y 069 (DXT5 desde la caché): pisos, caballero,
+  ratas, limos, murciélagos, escaleras y título se ven bien (capturas partida_067/f2, partida_069/f2).
+- **Tiempos**, VISTO (registro): todo listo 1,28 s (RGBA), 2,09 s (DXT5 creando caché), 1,01 s (DXT5 desde caché) después de
+  empezar el juego; música del título a los 2,36–2,40 s. 0 fallos.
+- **Sonidos desde `res::sound`**, VISTO (registro): el mezclador suena hasta el final 101–107 efectos en 70 s (contador
+  «efectos N/M sonados»). No comprobado de oído.
+- **Frames y audio:** 60 fps, frame máx. 18,0–20,3 ms, 0 cortes.
+- **No verificado:** un acto completo cargado por grupos (el prototipo solo tiene el acto 1); si 64 MiB de pool RAM bastan al
+  juego completo (el prototipo usa 36,5 de 62).

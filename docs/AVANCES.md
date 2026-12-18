@@ -4,6 +4,23 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — El prototipo carga con el ResourceManager (builds 067–069)
+- **Texturas y sonidos del prototipo** (20 imágenes y 8 efectos) ya no se cargan en el hilo principal: se piden al
+  `ResourceManager` como grupos con nombre (`res::requestFiles`: «proto/titulo», «proto/texturas», «proto/sonidos») y se
+  enlazan sin copiarlos (`sf::Texture::fromResource`, `sf::SoundBuffer::fromResource`).
+- El título se pide primero y se espera (`res::waitFor`); el resto se carga en el núcleo 2 mientras se ve el título, después
+  del calentamiento y de la música. La partida empieza cuando todo está enlazado; si algo faltara, se carga a la antigua.
+- Los archivos pedidos así quedan fijos: `release()` por prefijo no los borra, y si un grupo vuelve a traer algo que ya
+  estaba se queda lo de antes (el juego tiene sus punteros; un sonido puede estar sonando).
+- Contador nuevo en el registro: «efectos N/M sonados» (sonados hasta el final / lanzados).
+- `tools/jugar.sh` acepta `DXT=1` (sube `dxt-<etiqueta>.cfg`).
+- **Medido en la .48:**
+  - RGBA (067): todo listo 1,28 s después de empezar el juego; música del título a los **2,36 s** (antes 2,72).
+  - DXT5 primera vez (068): 2,09 s, escribe 2 cachés; **desde la caché (069): 1,01 s**, 19 de 20 imágenes en DXT5.
+  - 60 fps, frame máx. 18,0–20,3 ms (el de 20,3 es el cambio al primer piso en RGBA), 0 cortes, 0 fallos.
+  - **Sonidos desde `res::sound` sonando:** 101–107 efectos sonados hasta el final en 70 s de partida.
+  - Pool RAM de vitaGL: 25,5 de 62 MiB libres con el prototipo (36,5 usados, igual que antes).
+
 ## 18-12-2026 — ResourceManager: sonidos y caché DXT5 (builds 061–066)
 - **Sonidos:** el `ResourceManager` carga también los `.wav` de cada grupo a PCM en el núcleo 2 (`res::sound`, listo para
   `audio::play`). Prueba con `sfx/player`, `sfx/menu` y `sfx/enemy/act1`: 87 sonidos, 7,1 MiB, 1,2 s.
