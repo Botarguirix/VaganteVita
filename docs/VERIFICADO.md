@@ -205,3 +205,14 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Rata, limo y murciélago** siguen igual con la tabla nueva, VISTO (registro 090: 12, 9 y 7 en el piso; 60 fps).
 - **No verificado / provisional:** vida, caja, velocidad y daño del goblin; su comportamiento; el desfase de 6 px del
   cuerpo durante el ataque.
+
+## Builds 094–097: colores de palettes.json y acechador, bombardero y mimo (18-12-2026, .48)
+- **palettes.json leído en la consola**, VISTO (registro): 50 grupos y 115 paletas; 27 texturas de variantes preparadas
+  en el núcleo 1 en 64 ms.
+- **Variante de color en pantalla**, VISTO (captura 097): el goblin «black» sale azul oscuro.
+- **Sin tirón al empezar el piso**, VISTO (registro 095): recoloreado 0,7 ms, cambio de piso 8,2 ms, frame máx. 19,8 ms.
+- **Los 7 tipos salen en un piso**, VISTO (registro 094) y **a 60 fps**.
+- **Acechador y bombardero atacan**, VISTO (registro 096: 20 mordiscos, 2 explosiones, 17 aciertos).
+- **Mimo cerrado**, VISTO (captura 097).
+- **No verificado:** el mimo despertando y saltando; el acechador mordiendo en una captura; los colores del limo y del
+  murciélago en pantalla. Todo lo del reparto de variantes y los valores de los tres monstruos nuevos es provisional.

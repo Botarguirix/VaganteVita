@@ -336,9 +336,12 @@ int main() {
             if (game.hitsDealt)
                 LOGI("golpes del jugador (attacks.json): %u, daño %u–%u, medio %.1f", game.hitsDealt, game.dmgMinSeen,
                      game.dmgMaxSeen, (float)game.damageDealt / game.hitsDealt);
-            LOGI("monstruos del piso: rata %u, limo %u, murciélago %u, goblin %u | ataques de goblin (goblin-stab): %u, aciertos %u, daño %u–%u",
+            LOGI("monstruos del piso: rata %u, limo %u, murciélago %u, goblin %u, acechador %u, bombardero %u, mimo %u | ataques de goblin (goblin-stab): %u, aciertos %u, daño %u–%u",
                  game.spawned[proto::Rat], game.spawned[proto::Slime], game.spawned[proto::Bat], game.spawned[proto::Goblin],
+                 game.spawned[proto::Lurker], game.spawned[proto::DiveBomber], game.spawned[proto::Mimic],
                  game.monsterSwings, game.monsterHits, game.monsterHits ? game.monsterDmgMin : 0, game.monsterDmgMax);
+            LOGI("variantes de color: %u monstruos del piso, %u texturas recoloreadas (%.1f ms) | acechador mordiscos %u, bombardero explosiones %u, mimos despiertos %u, aciertos %u",
+                 game.variants, game.recolored, game.recolorMs, game.lurkerBites, game.bomberBlasts, game.mimicWakes, game.specialHits);
             acc = worst = 0; frames = 0; sumLogic = sumDraw = maxLogic = 0;
             static unsigned windows = 0;
             if (++windows % 12 == 0) gfx::logPools("en juego");   // cada minuto

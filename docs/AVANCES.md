@@ -4,6 +4,34 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Colores de palettes.json y tres monstruos más del acto 1 (builds 094–097)
+- **Roadmap:** las fases 3 y 4 ya no hablan de traducir el `LevelGenerator` ni el `Player` originales; ahora son
+  generador propio sobre `rooms.json` y combate propio sobre `attacks.json`.
+- **`game/palette.*`:** lee `palettes.json` (50 grupos, 115 paletas, 51 ms) y aplica una variante: cambia cada color
+  de «default» por el del mismo índice, comparando solo el RGB (el limo es semitransparente) y conservando la
+  transparencia de cada píxel.
+  - Los colores de «default» coinciden exactos con los píxeles de los sprites (comprobado en el PC: murciélago, goblin,
+    acechador y bombardero al 100 %; el limo, solo en RGB).
+  - **Primer intento:** recolorear al empezar el piso costaba 39,5 ms en el hilo principal (frame de 51 ms).
+  - **Arreglo:** las 27 texturas de variantes se preparan en el núcleo 1 mientras se ve el título (64 ms); al empezar el
+    piso solo se suben a la GPU, en 0,7–1,1 ms, y el cambio de piso vuelve a 8,2 ms.
+- **Monstruos por peso** en la tabla: rata 6, limo 6, murciélago 4, goblin 4, acechador 2, bombardero 2, mimo 1
+  (provisional). Variante de color al azar: campeón 5 %, otra 25 %.
+- **Monstruos nuevos**, con sus sprites y sonidos (`lurker_chomp1`, `ceiling_bomber_explode1`, `mimic_awaken1`) y todo
+  provisional:
+  - acechador escondido en el suelo que muerde hacia arriba;
+  - bombardero que cuelga del techo, cae y explota;
+  - mimo que parece un cofre, despierta y salta.
+  - El goblin suena (`goblin_hurt`) al recibir un golpe.
+- **Medido en la .48:**
+  - 094 (normal): salen los 7 tipos (7 ratas, 8 limos, 7 murciélagos, 6 goblins, 3 acechadores, 3 bombarderos, 2 mimos);
+    5 con variante de color; un bombardero explotó y acertó; 60 fps; lógica 0,02 ms.
+  - 095 (normal, variantes en el núcleo 1): recoloreado 0,7 ms, frame máx. 19,8 ms (como antes).
+  - 096 (cajas): 20 mordiscos del acechador y 2 explosiones de bombardero; 17 aciertos.
+  - 097 (cajas, primera variante forzada): el goblin «black» sale azul oscuro; el mimo cerrado se ve como un cofre.
+- **Sin ver aún:** el mimo despertando y saltando (0 despertares en las pruebas); el limo y el murciélago de color en
+  una captura; el acechador mordiendo, que en las capturas apenas se distingue del suelo.
+
 ## 18-12-2026 — Hito 3, paso 3: monstruos por tabla y el goblin ataca desde attacks.json (builds 090–093)
 - **Lista de monstruos** generada desde tu copia (`work/monstruos/MONSTRUOS.md`, no se sube): 60 tipos con clase, campos,
   sprites, paletas, ataques y sonidos.

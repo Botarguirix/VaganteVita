@@ -7,6 +7,8 @@
 #include "../sf/Audio.hpp"
 #include "../sf/Window.hpp"
 #include "combat.h"
+#include <map>
+#include <memory>
 #include <cstdint>
 #include <vector>
 
@@ -75,7 +77,7 @@ public:
 };
 
 // Monstruos: un tipo por clase del original (Entity::EntityType), con su ficha en una tabla (kMonsters, proto.cpp).
-enum EnemyKind { Rat, Slime, Bat, Goblin, NumKinds };
+enum EnemyKind { Rat, Slime, Bat, Goblin, Lurker, DiveBomber, Mimic, NumKinds };
 struct MonsterDef {
     const char* name;
     int hp;                   // vida con healthScaleFactor 1
@@ -84,6 +86,8 @@ struct MonsterDef {
     float speed;
     const char* attack;       // guion de attacks.json, o nullptr
     bool provisional;         // valores propios, sin medir en el original
+    const char* palGroup;     // grupo de palettes.json, o nullptr
+    int weight;               // peso al repartir los monstruos de un piso (provisional)
 };
 const MonsterDef& monsterDef(EnemyKind k);
 struct Enemy {
@@ -92,6 +96,8 @@ struct Enemy {
     int hp = 2, dir = 1, lastHit = -1, minDmg = 1, maxDmg = 1;
     float t = 0, hurtT = 0, deadT = -1, anim = 0, atkCool = 0;
     bool awake = false, atkDone = false;
+    int pal = 0, state = 0;   // pal: variante de color (palettes.json); state: fase propia del monstruo
+    float stateT = 0;
     game::Attack atk;         // ataque en curso (attacks.json), por el mismo camino que el del jugador
 };
 
@@ -130,6 +136,9 @@ public:
     unsigned hitsDealt = 0, damageDealt = 0, dmgMinSeen = 999, dmgMaxSeen = 0;   // golpes del jugador (registro)
     unsigned monsterSwings = 0, monsterHits = 0, monsterDmgMin = 999, monsterDmgMax = 0;   // ataques de monstruos (registro)
     unsigned spawned[NumKinds] = {};                                                       // monstruos creados por tipo
+    unsigned variants = 0, recolored = 0;      // monstruos con variante de color en el piso; texturas recoloreadas
+    float recolorMs = 0;
+    unsigned lurkerBites = 0, bomberBlasts = 0, mimicWakes = 0, specialHits = 0;   // registro de los monstruos nuevos
     bool autoplay = false;
     void (*debugOverlay)() = nullptr;   // se llama justo antes de presentar el frame
     uint32_t fixedSeed = 0;   // mundo fijo (semilla-*.cfg): misma semilla en cada arranque y al reiniciar tras morir
@@ -156,14 +165,18 @@ private:
     std::vector<const game::HitShape*> hitShapes_;
     std::vector<std::vector<sf::Vector2f>> mPolys_;       // formas de golpe de un monstruo (temporal)
     std::vector<const game::HitShape*> mShapes_;
+    std::map<std::pair<const sf::Texture*, int>, std::unique_ptr<sf::Texture>> recolor_;   // (textura, variante) → copia
+    const sf::Texture& tex(const sf::Texture& base, int pal) const;
+    void prepareVariants();
+    void stepSpecial(Enemy& e, sf::Vector2f d, const sf::FloatRect& pb, float f);
     void drawHitboxes();
     sf::View view_{sf::FloatRect(0, 0, 480, 272)};
     sf::Font font_;
     sf::Text text_;
     sf::Texture title_;
     sf::Music music_;
-    sf::SoundBuffer sJump_, sLand_, sConfirm_, sSwing_, sHitE_, sHurt_, sSlimeDie_, sBatHurt_;
-    sf::Sound jump_, land_, confirm_, swing_, hitE_, hurt_, die_, batHurt_;
+    sf::SoundBuffer sJump_, sLand_, sConfirm_, sSwing_, sHitE_, sHurt_, sSlimeDie_, sBatHurt_, sLurk_, sBoom_, sMimic_, sGobHurt_;
+    sf::Sound jump_, land_, confirm_, swing_, hitE_, hurt_, die_, batHurt_, lurk_, boom_, mimicS_, gobHurt_;
     uint32_t seed_ = 1, restartSeed_ = 1, dmgRng_ = 0x9e3779b9;
     unsigned floor_ = 0;
     bool prevAttackTest_ = false;
@@ -179,6 +192,7 @@ struct Assets {
     sf::Texture idle, walk, jump, fall, swing, slash, spikes, climb, exitDoor;
     sf::Texture ratRun, ratDead, slimeStand, slimeJump, bat;
     sf::Texture gobStand, gobWalk, gobJump, gobAttack, gobHurt, gobDead;
+    sf::Texture lurkAttack, lurkRetract, lurkDead, bombHang, bombFall, bombExplode, mimic, mimicTransform, mimicActive, mimicHurt;
     sf::Texture weapons;   // gfx/items/items-weapons.png (hoja de armas de attacks.json)
     void request();                  // las pide al ResourceManager (núcleo 2)
     bool bind(bool loadMissing);     // las enlaza si ya están; loadMissing: las que falten, a la antigua (hilo principal)

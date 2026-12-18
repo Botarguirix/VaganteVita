@@ -50,4 +50,14 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
      patrulla, persigue si ve al jugador a su altura (150 px), salta escalones y ataca a menos de 22 px.
    - **Desfase a comparar en el PC:** el sprite del ataque (32 px) se ancla en su centro (`weilder-anchor-x` 0,5), y así la
      hoja coincide con la forma de golpe, pero el cuerpo queda 6 px por detrás de la caja.
-4. Más armas y clases (pícaro, mago…), proyectiles y `palettes.json`.
+4. 🟡 (builds 094–097) **Colores** desde `palettes.json`: cada variante cambia los colores de «default» por los del mismo
+   índice, comparando solo el RGB (el limo es semitransparente). Se preparan en el núcleo 1 mientras se ve el título;
+   al empezar un piso solo se suben (0,7–1,1 ms). Reparto provisional: campeón 5 %, otra variante 25 %, el resto normal;
+   el campeón solo cambia de color por ahora.
+   **Monstruos nuevos del acto 1**, todo provisional (valores y comportamiento propios):
+   - acechador (vida 6, daño 3–6): hierba en el suelo; si el jugador pasa por encima, avisa 10 frames, muerde 24 y se
+     retrae; solo se le puede golpear mientras muerde;
+   - bombardero (vida 3, daño 4–8): cuelga del techo; si el jugador pasa por debajo (140 px), cae y explota (radio 26 px);
+   - mimo (vida 20, daño 4–8 al tocar): cofre que despierta a menos de 30 px o al golpearlo, se transforma (35 frames) y
+     salta hacia el jugador.
+5. Más armas y clases (pícaro, mago…), proyectiles; el jugador en la lista de entidades.

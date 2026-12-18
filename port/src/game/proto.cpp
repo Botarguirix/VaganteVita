@@ -1,4 +1,5 @@
 #include "proto.h"
+#include "palette.h"
 #include "json.h"
 #include "../log.h"
 #include "../vra.h"
@@ -7,6 +8,7 @@
 #include <vitaGL.h>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <psp2/kernel/threadmgr.h>
 
@@ -34,7 +36,13 @@ static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
                        {&a.weapons, "gfx/items/items-weapons.png"},
                        {&a.gobStand, "gfx/monster/goblin/goblin_stand.png"}, {&a.gobWalk, "gfx/monster/goblin/goblin_walk.png"},
                        {&a.gobJump, "gfx/monster/goblin/goblin_jump.png"}, {&a.gobAttack, "gfx/monster/goblin/goblin_attack.png"},
-                       {&a.gobHurt, "gfx/monster/goblin/goblin_hurt.png"}, {&a.gobDead, "gfx/monster/goblin/goblin_dead.png"}});
+                       {&a.gobHurt, "gfx/monster/goblin/goblin_hurt.png"}, {&a.gobDead, "gfx/monster/goblin/goblin_dead.png"},
+                       {&a.lurkAttack, "gfx/monster/lurker/lurker_attack.png"}, {&a.lurkRetract, "gfx/monster/lurker/lurker_retract.png"},
+                       {&a.lurkDead, "gfx/monster/lurker/lurker_dead.png"}, {&a.bombHang, "gfx/monster/divebomber/spiderBomber_hang.png"},
+                       {&a.bombFall, "gfx/monster/divebomber/spiderBomber_fall.png"},
+                       {&a.bombExplode, "gfx/monster/divebomber/spiderBomber_explode.png"}, {&a.mimic, "gfx/monster/mimic/mimic.png"},
+                       {&a.mimicTransform, "gfx/monster/mimic/mimic_transform.png"},
+                       {&a.mimicActive, "gfx/monster/mimic/mimic_active.png"}, {&a.mimicHurt, "gfx/monster/mimic/mimic_hurt.png"}});
     return v;
 }
 void Assets::request() {
@@ -102,10 +110,11 @@ static bool loadRooms() {
 }
 
 static volatile int g_roomsState = 0;   // 0 sin empezar, 1 cargando, 2 listo
-// rooms.json y attacks.json, en el núcleo 1 mientras se ve el título
+static void prebuildVariants();   // más abajo, junto a la tabla de monstruos
+// rooms.json, attacks.json y palettes.json, en el núcleo 1 mientras se ve el título
 static int roomsThread(SceSize, void*) {
     loadRooms();
-    if (g_vra) game::gameData().load(*g_vra);
+    if (g_vra) { game::gameData().load(*g_vra); game::palettes().load(*g_vra); prebuildVariants(); }
     g_roomsState = 2;
     return sceKernelExitDeleteThread(0);
 }
@@ -113,7 +122,7 @@ void startRoomsLoad() {
     if (g_roomsState) return;
     g_roomsState = 1;
     SceUID th = sceKernelCreateThread("vg_rooms", roomsThread, 0x10000100, 256 * 1024, 0, 0x20000 /* núcleo 1 */, nullptr);
-    if (th < 0 || sceKernelStartThread(th, 0, nullptr) < 0) { loadRooms(); if (g_vra) game::gameData().load(*g_vra); g_roomsState = 2; }
+    if (th < 0 || sceKernelStartThread(th, 0, nullptr) < 0) { loadRooms(); if (g_vra) { game::gameData().load(*g_vra); game::palettes().load(*g_vra); prebuildVariants(); } g_roomsState = 2; }
 }
 bool roomsReady() { return g_roomsState == 2; }
 
@@ -695,12 +704,51 @@ static FloorMaker g_floorMaker;
 // salta hacia el jugador, el murciélago duerme colgado y vuela hacia el jugador al acercarse, el goblin patrulla,
 // persigue al jugador si lo ve a su altura y lo pincha con «goblin-stab» de attacks.json.
 // Rata, limo y murciélago: vida, caja y daño del original (docs/VALORES_ORIGINALES.md). Goblin: provisional, sin medir.
+// Acechador, bombardero y mimo: todo provisional (vida, daño, tiempos y comportamiento propios).
 static const MonsterDef kMonsters[NumKinds] = {
-    {"rata", 5, 5, 5, 0, 0, 1.1f, nullptr, false},           // fauna: no hace daño
-    {"limo", 9, 5, 7, 3, 5, 1.2f, nullptr, false},
-    {"murciélago", 5, 4.5f, 10, 1, 6, 0.8f, nullptr, false},
-    {"goblin", 10, 5, 13, 0, 0, 0.9f, "goblin-stab", true},  // solo daña con su ataque
+    {"rata", 5, 5, 5, 0, 0, 1.1f, nullptr, false, nullptr, 6},          // fauna: no hace daño
+    {"limo", 9, 5, 7, 3, 5, 1.2f, nullptr, false, "slime", 6},
+    {"murciélago", 5, 4.5f, 10, 1, 6, 0.8f, nullptr, false, "bat", 4},
+    {"goblin", 10, 5, 13, 0, 0, 0.9f, "goblin-stab", true, "goblin", 4},  // solo daña con su ataque
+    {"acechador", 6, 6, 6, 3, 6, 0, nullptr, true, "lurker", 2},          // escondido en el suelo; muerde hacia arriba
+    {"bombardero", 3, 5, 8, 4, 8, 0, nullptr, true, "divebomber", 2},     // cuelga del techo, cae y explota
+    {"mimo", 20, 7, 12, 4, 8, 1.4f, nullptr, true, nullptr, 1},           // cofre que despierta y salta
 };
+static const char* const kFolder[NumKinds] = {"gfx/monster/rat/", "gfx/monster/slime/", "gfx/monster/bat/",
+    "gfx/monster/goblin/", "gfx/monster/lurker/", "gfx/monster/divebomber/", "gfx/monster/mimic/"};
+
+// Píxeles de todas las variantes de los monstruos de la tabla, preparados en el núcleo 1 (hilo de carga): al empezar un
+// piso solo queda subirlos a la GPU. Clave: nombre del archivo + variante.
+struct VariantPixels { int w = 0, h = 0; std::vector<uint8_t> rgba; };
+static std::map<std::pair<std::string, int>, VariantPixels> g_variantPx;
+static void prebuildVariants() {
+    uint64_t t0 = logNowUs();
+    unsigned n = 0;
+    for (int k = 0; k < NumKinds; k++) {
+        const game::PaletteGroup* g = kMonsters[k].palGroup ? game::palettes().group(kMonsters[k].palGroup) : nullptr;
+        if (!g) continue;
+        for (auto& t : assetList()) {
+            if (strncmp(t.second, kFolder[k], strlen(kFolder[k])) != 0) continue;
+            for (int v = 1; v < (int)g->colors.size(); v++) {
+                VariantPixels vp;
+                if (game::Palettes::recolorPixels(t.second, *g, v, vp.w, vp.h, vp.rgba)) { g_variantPx[{t.second, v}] = std::move(vp); n++; }
+            }
+        }
+    }
+    LOGP("variantes de color preparadas en el núcleo 1: %u texturas en %.0f ms", n, (logNowUs() - t0) / 1e3);
+}
+
+// Variante de color al azar (provisional: el reparto del original no está medido): campeón 5 %, otra variante 25 %.
+static int pickVariant(const game::PaletteGroup* g, uint32_t& seed) {
+    if (!g || g->names.size() < 2) return 0;
+    int champ = g->find("champion");
+    unsigned r = rnd(seed) % 100;
+    if (r < 5) return champ > 0 ? champ : 0;
+    std::vector<int> other;
+    for (int i = 1; i < (int)g->names.size(); i++) if (i != champ) other.push_back(i);
+    if (r < 30 && !other.empty()) return other[rnd(seed) % other.size()];
+    return 0;
+}
 const MonsterDef& monsterDef(EnemyKind k) { return kMonsters[k]; }
 
 void Game::spawnEnemies(uint32_t seed) {
@@ -714,20 +762,120 @@ void Game::spawnEnemies(uint32_t seed) {
         sf::Vector2f d = p - level_.spawn();
         if (d.x * d.x + d.y * d.y < 160 * 160) continue;
         Enemy e;
-        e.kind = (EnemyKind)(rnd(seed) % NumKinds);
+        int totalW = 0;
+        for (auto& m : kMonsters) totalW += m.weight;
+        int w = (int)(rnd(seed) % (unsigned)totalW), k = 0;
+        while (w >= kMonsters[k].weight) w -= kMonsters[k++].weight;
+        e.kind = (EnemyKind)k;
         const MonsterDef& md = monsterDef(e.kind);
         e.b.pos = p;
         e.dir = rnd(seed) & 1 ? 1 : -1;
         e.hp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh; e.minDmg = md.minDmg; e.maxDmg = md.maxDmg;
         if (e.kind == Slime) e.t = frand(seed) * 60;
-        if (e.kind == Bat) {
+        if (e.kind == Bat || e.kind == DiveBomber) {
             // colgar del techo más cercano encima
             int y = c.y;
             while (y > 0 && !level_.solid(c.x, y - 1)) y--;
-            e.b.pos.y = y * TILE + 9.f;
+            e.b.pos.y = y * TILE + (e.kind == Bat ? 9.f : 15.f);
         }
+        if (md.palGroup) e.pal = pickVariant(game::palettes().group(md.palGroup), seed);
         spawned[e.kind]++;
         enemies_.push_back(e);
+    }
+}
+
+// Copias recoloreadas de las texturas de los monstruos que salen con variante (palettes.json), una vez por
+// (textura, variante); se guardan para los pisos siguientes.
+void Game::prepareVariants() {
+    uint64_t t0 = logNowUs();
+    variants = 0;
+    unsigned made = 0;
+    auto list = assetList();
+    for (auto& e : enemies_) {
+        if (!e.pal) continue;
+        variants++;
+        const game::PaletteGroup* g = game::palettes().group(monsterDef(e.kind).palGroup);
+        if (!g) { e.pal = 0; continue; }
+        for (auto& t : list) {
+            if (strncmp(t.second, kFolder[e.kind], strlen(kFolder[e.kind])) != 0) continue;
+            auto key = std::make_pair((const sf::Texture*)t.first, e.pal);
+            if (recolor_.count(key)) continue;
+            std::unique_ptr<sf::Texture> nt(new sf::Texture());
+            auto px = g_variantPx.find({t.second, e.pal});
+            bool ok;
+            if (px != g_variantPx.end()) {   // ya preparada en el núcleo 1: solo subirla
+                ok = nt->create(px->second.w, px->second.h);
+                if (ok) nt->update(px->second.rgba.data());
+            } else ok = game::Palettes::recolor(t.second, *g, e.pal, *nt);
+            if (ok) { recolor_[key] = std::move(nt); made++; } else recolor_[key] = nullptr;
+        }
+    }
+    recolored += made;
+    if (made) { recolorMs += (logNowUs() - t0) / 1e3f; LOGI("variantes de color: %u texturas recoloreadas en %.1f ms", made, (logNowUs() - t0) / 1e3); }
+}
+
+const sf::Texture& Game::tex(const sf::Texture& base, int pal) const {
+    if (!pal) return base;
+    auto it = recolor_.find(std::make_pair(&base, pal));
+    return it != recolor_.end() && it->second ? *it->second : base;
+}
+
+// Acechador, bombardero y mimo: comportamientos propios (provisional), por fases (state).
+void Game::stepSpecial(Enemy& e, sf::Vector2f d, const sf::FloatRect& pb, float f) {
+    const MonsterDef& md = monsterDef(e.kind);
+    auto dmg = [&]() { return md.minDmg + (int)(rnd(dmgRng_) % (unsigned)(md.maxDmg - md.minDmg + 1)); };
+    auto hit = [&]() { if (player_.hurtT <= 0) specialHits++; hurtPlayer(dmg(), e.b.pos.x); };
+    e.stateT += f;
+    switch (e.kind) {
+    case Lurker: {   // 0 escondido, 1 aviso, 2 muerde, 3 se retrae, 4 espera
+        e.b.vel = {0, 0};
+        if (e.state == 0 || e.state == 4) {
+            if (e.state == 4 && e.stateT >= 60) { e.state = 0; e.stateT = 0; }
+            if (e.state == 0 && fabsf(d.x) < 12 && d.y <= 2 && d.y > -24) { e.state = 1; e.stateT = 0; }
+        } else if (e.state == 1 && e.stateT >= 10) {
+            e.state = 2; e.stateT = 0; e.atkDone = false; lurk_.play(); lurkerBites++;
+        } else if (e.state == 2) {
+            if (!e.atkDone && pb.intersects(sf::FloatRect(e.b.pos.x - 8, e.b.pos.y - 18, 16, 18))) { e.atkDone = true; hit(); }
+            if (e.stateT >= 24) { e.state = 3; e.stateT = 0; }
+        } else if (e.state == 3 && e.stateT >= 28) { e.state = 4; e.stateT = 0; }
+        break;
+    }
+    case DiveBomber: {   // 0 colgado, 1 cae, 2 explota
+        if (e.state == 0) {
+            e.b.vel = {0, 0};
+            if (fabsf(d.x) < 14 && d.y > 0 && d.y < 140) { e.state = 1; e.stateT = 0; }
+        } else if (e.state == 1) {
+            e.b.vel.x = 0; e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f);
+            e.b.move(level_, f);
+            if (e.b.onGround || pb.intersects(e.b.box())) { e.state = 2; e.stateT = 0; e.atkDone = false; boom_.play(); bomberBlasts++; }
+        } else {
+            e.b.vel = {0, 0};
+            sf::Vector2f c = e.b.pos - sf::Vector2f(0, 6), pc = player_.b.pos - sf::Vector2f(0, 6);
+            if (!e.atkDone && e.stateT >= 12) {
+                e.atkDone = true;
+                float dx = pc.x - c.x, dy = pc.y - c.y;
+                if (dx * dx + dy * dy < 26 * 26) hit();
+            }
+            if (e.stateT >= 28) e.deadT = 1000;   // se acabó la explosión: no queda cuerpo
+        }
+        break;
+    }
+    case Mimic: {   // 0 cofre, 1 se transforma, 2 activo
+        if (e.state == 0) {
+            e.b.vel.x = 0;
+            if (d.x * d.x + d.y * d.y < 30 * 30 || e.hurtT > 0) { e.state = 1; e.stateT = 0; mimicS_.play(); mimicWakes++; }
+        } else if (e.state == 1) {
+            e.b.vel.x = 0;
+            if (e.stateT >= 35) { e.state = 2; e.stateT = 0; e.t = 30; }
+        } else if (e.b.onGround) {
+            e.b.vel.x *= 0.7f; e.t += f;
+            if (e.t > 45 && e.hurtT <= 0) { e.t = 0; e.dir = d.x < 0 ? -1 : 1; e.b.vel = sf::Vector2f(md.speed * e.dir, -2.8f); }
+        }
+        e.b.vel.y = std::min(MAXFALL, e.b.vel.y + GRAV * f);
+        e.b.move(level_, f);
+        break;
+    }
+    default: break;
     }
 }
 
@@ -843,11 +991,13 @@ void Game::stepEnemies(float f) {
             }
             break;
         }
+        case Lurker: case DiveBomber: case Mimic: stepSpecial(e, d, pb, f); if (e.deadT >= 0) continue; break;
         default: break;
         }
         // golpe del jugador
         const game::HitShape* hit = nullptr;
-        if (player_.attacking() && e.lastHit != player_.attackId)
+        bool hittable = !(e.kind == Lurker && (e.state == 0 || e.state == 4));   // escondido en el suelo
+        if (hittable && player_.attacking() && e.lastHit != player_.attackId)
             for (size_t k = 0; k < hitPolys_.size() && !hit; k++)
                 if (game::polyHitsBox(hitPolys_[k], e.b.box())) hit = hitShapes_[k];
         if (hit) {
@@ -857,6 +1007,8 @@ void Game::stepEnemies(float f) {
             hitsDealt++; damageDealt += dmg; dmgMinSeen = std::min(dmgMinSeen, (unsigned)dmg); dmgMaxSeen = std::max(dmgMaxSeen, (unsigned)dmg);
             float kb = 2.2f * std::max(0.5f, hit->knockback);   // escala del empuje: provisional
             e.b.vel = sf::Vector2f(player_.facingLeft ? -kb : kb, e.kind == Bat ? -0.5f : -1.6f);
+            if (e.kind == Lurker || (e.kind == DiveBomber && e.state == 0)) e.b.vel = {0, 0};   // no se mueven al golpearlos
+            if (e.kind == Goblin) gobHurt_.play();
             e.atk.stop(); e.awake = true;   // el golpe interrumpe su ataque
             if (e.hp <= 0) {
                 e.deadT = 0; kills++;
@@ -864,7 +1016,8 @@ void Game::stepEnemies(float f) {
             }
         }
         // contacto con el jugador
-        if (e.deadT < 0 && e.hurtT <= 0 && e.maxDmg > 0 && pb.intersects(e.b.box()))
+        bool contact = e.kind != Lurker && e.kind != DiveBomber && !(e.kind == Mimic && e.state < 2);
+        if (contact && e.deadT < 0 && e.hurtT <= 0 && e.maxDmg > 0 && pb.intersects(e.b.box()))
             hurtPlayer(e.minDmg + (int)(rnd(dmgRng_) % (unsigned)(e.maxDmg - e.minDmg + 1)), e.b.pos.x);
     }
 }
@@ -908,21 +1061,38 @@ void Game::drawEnemies() {
             else drawFrame(window, a.ratRun, 24, 24, (int)(e.anim / 5) % 3, e.b.pos, flip, c);
             break;
         case Slime:
-            if (!e.b.onGround) drawFrame(window, a.slimeJump, 16, 16, e.b.vel.y < 0 ? 0 : 1, e.b.pos, flip, c);
-            else drawFrame(window, a.slimeStand, 16, 16, (int)(e.anim / 10) % 4, e.b.pos, flip, c);
+            if (!e.b.onGround) drawFrame(window, tex(a.slimeJump, e.pal), 16, 16, e.b.vel.y < 0 ? 0 : 1, e.b.pos, flip, c);
+            else drawFrame(window, tex(a.slimeStand, e.pal), 16, 16, (int)(e.anim / 10) % 4, e.b.pos, flip, c);
             break;
         case Bat:
-            drawFrame(window, a.bat, 16, 16, e.awake ? (int)(e.anim / 4) % 4 : 0, e.b.pos + sf::Vector2f(0, 4), !flip, c);
+            drawFrame(window, tex(a.bat, e.pal), 16, 16, e.awake ? (int)(e.anim / 4) % 4 : 0, e.b.pos + sf::Vector2f(0, 4), !flip, c);
+            break;
+        case Lurker:
+            if (e.deadT >= 0) drawFrame(window, tex(a.lurkDead, e.pal), 16, 16, 0, e.b.pos, false, c);
+            else if (e.state == 2) drawFrame(window, tex(a.lurkAttack, e.pal), 16, 16, 1, e.b.pos, false, c);
+            else if (e.state == 3) drawFrame(window, tex(a.lurkRetract, e.pal), 16, 16, std::min(6, (int)(e.stateT / 4)), e.b.pos, false, c);
+            else drawFrame(window, tex(a.lurkAttack, e.pal), 16, 16, 0, e.b.pos + sf::Vector2f(e.state == 1 ? ((int)e.stateT % 2 ? 1.f : -1.f) : 0.f, 0), false, c);
+            break;
+        case DiveBomber:
+            if (e.state == 2) drawFrame(window, tex(a.bombExplode, e.pal), 16, 16, std::min(6, (int)(e.stateT / 4)), e.b.pos, false, c);
+            else if (e.state == 1 || e.deadT >= 0) drawFrame(window, tex(a.bombFall, e.pal), 16, 16, (int)(e.anim / 4) % 4, e.b.pos, false, c);
+            else drawFrame(window, tex(a.bombHang, e.pal), 16, 16, (int)(e.anim / 6) % 6, e.b.pos, false, c);
+            break;
+        case Mimic:
+            if (e.deadT >= 0 || (e.state == 2 && e.hurtT > 0)) drawFrame(window, a.mimicHurt, 32, 32, 0, e.b.pos, flip, c);
+            else if (e.state == 0) drawFrame(window, a.mimic, 32, 32, 0, e.b.pos, flip, c);
+            else if (e.state == 1) drawFrame(window, a.mimicTransform, 32, 32, std::min(6, (int)(e.stateT / 5)), e.b.pos, flip, c);
+            else drawFrame(window, a.mimicActive, 32, 32, e.b.onGround ? 0 : (e.b.vel.y < 0 ? 1 : 2), e.b.pos, flip, c);
             break;
         case Goblin:
-            if (e.deadT >= 0) drawFrame(window, a.gobDead, 16, 17, 0, e.b.pos, flip, c);
+            if (e.deadT >= 0) drawFrame(window, tex(a.gobDead, e.pal), 16, 17, 0, e.b.pos, flip, c);
             else if (e.atk.running()) {
                 const game::AttackScript* sc = e.atk.script();   // el sprite del atacante sale del guion
-                drawFrame(window, a.gobAttack, sc->wielderW, sc->wielderH, e.atk.wielderFrame(), e.b.pos, flip, c);
-            } else if (e.hurtT > 0) drawFrame(window, a.gobHurt, 16, 17, 0, e.b.pos, flip, c);
-            else if (!e.b.onGround) drawFrame(window, a.gobJump, 16, 17, e.b.vel.y < 0 ? 1 : 2, e.b.pos, flip, c);
-            else if (fabsf(e.b.vel.x) > 0.05f) drawFrame(window, a.gobWalk, 16, 17, (int)(e.anim / 5) % 8, e.b.pos, flip, c);
-            else drawFrame(window, a.gobStand, 16, 17, 0, e.b.pos, flip, c);
+                drawFrame(window, tex(a.gobAttack, e.pal), sc->wielderW, sc->wielderH, e.atk.wielderFrame(), e.b.pos, flip, c);
+            } else if (e.hurtT > 0) drawFrame(window, tex(a.gobHurt, e.pal), 16, 17, 0, e.b.pos, flip, c);
+            else if (!e.b.onGround) drawFrame(window, tex(a.gobJump, e.pal), 16, 17, e.b.vel.y < 0 ? 1 : 2, e.b.pos, flip, c);
+            else if (fabsf(e.b.vel.x) > 0.05f) drawFrame(window, tex(a.gobWalk, e.pal), 16, 17, (int)(e.anim / 5) % 8, e.b.pos, flip, c);
+            else drawFrame(window, tex(a.gobStand, e.pal), 16, 17, 0, e.b.pos, flip, c);
             break;
         default: break;
         }
@@ -987,7 +1157,9 @@ bool Game::init(bool ap) {
     assets().request();
     res::requestFiles("proto/sonidos", {"sfx/menu/confirm1.wav", "sfx/player/jump1.wav", "sfx/player/land1.wav",
                                         "sfx/player/swing_weapon1.wav", "sfx/player/blade_hit1.wav", "sfx/player/hurt1.wav",
-                                        "sfx/enemy/act1/slime_death.wav", "sfx/enemy/act1/bat_hurt.wav"});
+                                        "sfx/enemy/act1/slime_death.wav", "sfx/enemy/act1/bat_hurt.wav",
+                                        "sfx/enemy/act1/lurker_chomp1.wav", "sfx/enemy/act1/ceiling_bomber_explode1.wav",
+                                        "sfx/enemy/misc/mimic_awaken1.wav", "sfx/enemy/act1/goblin_hurt.wav"});
     startRoomsLoad();
     g_floorMaker.start();
     g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
@@ -1003,7 +1175,11 @@ bool Game::bindResources() {
         {&Game::sLand_, &Game::land_, "sfx/player/land1.wav"}, {&Game::sSwing_, &Game::swing_, "sfx/player/swing_weapon1.wav"},
         {&Game::sHitE_, &Game::hitE_, "sfx/player/blade_hit1.wav"}, {&Game::sHurt_, &Game::hurt_, "sfx/player/hurt1.wav"},
         {&Game::sSlimeDie_, &Game::die_, "sfx/enemy/act1/slime_death.wav"},
-        {&Game::sBatHurt_, &Game::batHurt_, "sfx/enemy/act1/bat_hurt.wav"}};
+        {&Game::sBatHurt_, &Game::batHurt_, "sfx/enemy/act1/bat_hurt.wav"},
+        {&Game::sLurk_, &Game::lurk_, "sfx/enemy/act1/lurker_chomp1.wav"},
+        {&Game::sBoom_, &Game::boom_, "sfx/enemy/act1/ceiling_bomber_explode1.wav"},
+        {&Game::sMimic_, &Game::mimicS_, "sfx/enemy/misc/mimic_awaken1.wav"},
+        {&Game::sGobHurt_, &Game::gobHurt_, "sfx/enemy/act1/goblin_hurt.wav"}};
     bool late = res::idle();
     bool all = assets().bind(late);
     for (auto& k : kSnd) {
@@ -1034,15 +1210,25 @@ void Game::newFloor() {
     player_.reset(level_.spawn());
     spawnEnemies(seed_ ^ (floor_ * 104729));
     if (showHitboxes) {
-        // cajas: dos goblins junto al jugador, para ver su ataque (goblin-stab) en las capturas
-        for (float dx : {36.f, -44.f}) {
-            sf::Vector2f p = level_.spawn() + sf::Vector2f(dx, -2);
-            if (level_.solid((int)floorf(p.x / TILE), (int)floorf((p.y - 8) / TILE))) continue;
-            Enemy e; e.kind = Goblin; const MonsterDef& md = monsterDef(Goblin);
-            e.b.pos = p; e.dir = dx < 0 ? 1 : -1; e.hp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh; e.awake = true;
-            enemies_.push_back(e); spawned[Goblin]++;
-        }
+        // cajas: junto al jugador, un goblin (+36), un mimo (+72), un limo (-30), un acechador debajo y un bombardero en el techo
+        auto put = [&](EnemyKind k, float dx) {
+            sf::Vector2f p = level_.spawn() + sf::Vector2f(dx, -0.01f);
+            if (level_.solid((int)floorf(p.x / TILE), (int)floorf((p.y - 8) / TILE))) return;
+            const MonsterDef& md = monsterDef(k);
+            Enemy e; e.kind = k; e.b.pos = p; e.dir = dx < 0 ? 1 : -1; e.hp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh;
+            e.minDmg = md.minDmg; e.maxDmg = md.maxDmg; e.awake = true;
+            if (k == DiveBomber) {
+                int cx = (int)floorf(p.x / TILE), y = (int)floorf((p.y - 1) / TILE);
+                while (y > 0 && !level_.solid(cx, y - 1)) y--;
+                e.b.pos.y = y * TILE + 15.f;
+            }
+            const game::PaletteGroup* pg = md.palGroup ? game::palettes().group(md.palGroup) : nullptr;
+            if (pg && pg->colors.size() > 1) e.pal = 1;   // cajas: primera variante, para verla (limo rojo, goblin negro…)
+            enemies_.push_back(e); spawned[k]++;
+        };
+        put(Goblin, 36); put(Mimic, 72); put(Slime, -30); put(Lurker, 0); put(DiveBomber, 0);
     }
+    prepareVariants();
     floorT_ = 0;
     uint64_t t1 = logNowUs();
     bot.plan(level_, level_.spawn(), level_.exit());

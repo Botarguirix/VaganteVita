@@ -54,18 +54,22 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
    (`rooms.json`, `attacks.json`, `palettes.json`) y las cifras documentadas.
    ✅ 088–089: combate desde `attacks.json` (el golpe del caballero con la espada: postura, sprite, formas de golpe y daño).
    ✅ 090–093: monstruos por tabla (`kMonsters`) y el goblin ataca con `goblin-stab` por el mismo camino.
-   Siguiente: el jugador en la misma lista; más monstruos del acto 1 (acechador, bombardero, mimo) y `palettes.json`.
+   ✅ 094–097: colores desde `palettes.json` (preparados en el núcleo 1) y acechador, bombardero y mimo (provisionales).
+   Siguiente: ver el mimo despierto y los colores del limo y el murciélago; el jugador en la misma lista que los monstruos;
+   jefes del acto 1 (rey goblin, gusano, dragón).
 4. `Config` e `Input` sobre el lector de `.ini`.
 5. `Client` sin red, Steam ni ImGui → **título y `MainMenu` originales**.
 
-## Fase 3 — Mundo ⬜
-- `Level` y el `LevelGenerator` original en lugar del generador propio.
-- Comparar semillas con el PC (misma semilla, mismo piso).
-- Hito: primer piso original recorrible.
+## Fase 3 — Mundo ⬜ (motor propio, sin traducir el original)
+- Generador propio de pisos sobre `rooms.json` (ya en marcha desde la fase 1) afinado hasta parecerse al original:
+  tamaños, salas por acto, salida, tiendas, santuarios y trampas.
+- Comparar a ojo con el PC (estructura de los pisos, densidad de monstruos); la misma semilla no dará el mismo piso.
+- Hito: primer piso recorrible con el aspecto y el ritmo del original.
 
-## Fase 4 — Combate ⬜
-- `Player` (258 KB), `Weapon`, `Projectile`, `SpellEntity`, enemigos del acto 1 con valores reales.
-- Hito: **primer piso jugable y fiel**, medido en la .48.
+## Fase 4 — Combate ⬜ (motor propio)
+- Armas, proyectiles y hechizos desde `attacks.json`; jugador y monstruos en una sola lista de entidades.
+- Monstruos del acto 1 con sus valores medidos y sus variantes de color (`palettes.json`).
+- Hito: **primer piso jugable y fiel**, medido en la .48 y comparado con el PC.
 
 ## Fase 5 — Contenido ⬜
 - Objetos, inventario, `PlayerMenu`, tienda, santuarios, afinidades.
@@ -90,5 +94,5 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
   Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Hito 3: más monstruos del acto 1 y sus variantes de color (`palettes.json`); el jugador en la lista de entidades.
+1. Hito 3: el jugador en la lista de entidades y los jefes del acto 1 (rey goblin, gusano, dragón).
 2. Comparar en el PC la duración del golpe y el empuje (lo provisional de [MOTOR](MOTOR.md)).
