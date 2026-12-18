@@ -4,7 +4,13 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
-## 17-12-2026 — Fase 1: cierre de la capa de plataforma (en curso)
+## 17-12-2026 — Fase 1 cerrada (builds 044–048)
+- DXT5 comprobado a la vista (048): el prototipo se ve igual que en RGBA. Estrategia: carga por acto en RGBA y caché DXT5
+  generada una vez (fase 2, `ResourceManager`).
+- Nuevo modo de prueba `dxt-*.cfg`. Lección del agente: subir un archivo del mismo tamaño a la misma ruta dejó el anterior.
+- Pendiente opcional (necesita permiso de descarga): vitaGL con el compilador de shaders bajo demanda, −4 s de arranque.
+
+## 17-12-2026 — Fase 1: cierre de la capa de plataforma
 - **Lector de `.ini` propio** (`port/src/ini.h/.cpp`): secciones, comentarios, booleanos sí/no, coma decimal. Primera vez crea
   `ux0:data/vagante/config/config.ini` con `[juego]` piloto/semilla/recorrido, `[video]` minimapa/dxt, `[mando]` saltar/atacar.
   **Visto en la .48 (044):** se creó y se leyeron 7 valores. Los `-*.cfg` de prueba siguen mandando sobre él.
@@ -12,13 +18,15 @@ Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP
   PHYCONT 26 MiB, CDLG 0. Se registran al cargar, cada minuto y al salir.
 - **`RenderTexture` verificado:** minimapa del piso (100×64, un píxel por tesela) en la esquina superior derecha, con el
   jugador y la salida. Primera versión (6400 quads) costaba 13–16 ms al cambiar de piso → frames de 26 ms; rehecho como
-  imagen de 100×64 + un sprite al `RenderTexture` (build 045, por probar).
+  imagen de 100×64 + un sprite al `RenderTexture`: **visto en la 045, 3,9 ms**; frame máximo de 16,9 ms, 0 cortes.
 - **Texturas:** todas las imágenes de `data.vra` en RGBA **no caben**: entraron 1754 de 2393 (79,8 MiB) antes de dejar 4 MiB
-  de VRAM. Hay opción DXT5 (`[video] dxt = 1`, vitaGL comprime al vuelo). Falta medir la pasada DXT5: vitaGL libera la VRAM
-  frames después de borrar (corregido en la 045).
+  de VRAM. Con DXT5 (`[video] dxt = 1`, vitaGL comprime al vuelo) **caben las 2393** (98,3 MiB en RGBA → 37,1 MiB, quedan 27 MiB
+  de VRAM), pero comprimir en la consola cuesta **40 s** (RGBA: 13,7 s para el 73 %). vitaGL devuelve la VRAM unos frames
+  después de borrar (70 ms).
 - **Arranque:** `vglInitExtended` tarda **4122 ms** porque arranca el compilador de shaders (`libshacccg`), aunque los shaders de
-  función fija se leen de la caché `ux0:data/shader_cache/v31`. El primer dibujo con textura sigue tardando ~900 ms: la 045
-  lo mide por pasos.
+  función fija se leen de la caché `ux0:data/shader_cache/v31` (ningún archivo nuevo: no se compila nada). Los 1,86 s del
+  calentamiento son el **primer dibujo de cualquier tipo** (rectángulo sin textura), no de texturas; quedan escondidos tras
+  rooms.json en el núcleo 1. Quitar los 4,1 s exige una vitaGL que arranque el compilador solo si falta un shader.
 
 ## 17-12-2026 — Recorrido por teletransporte y mundo fijo (builds 042–043)
 - Entrada y salida del piso = salas marcadas 256 (entrada) y 512 (salida) en rooms.json, como `LevelGenerator::addStartAndGoal`.

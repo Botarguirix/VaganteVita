@@ -115,3 +115,11 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - 042, VISTO: un salto cada 20 s (pisos 1→2→3…), 59,9 fps, frame máximo de 16,9 ms, 0 frames lentos, 0 cortes de audio.
 - Mundo fijo: el original siembra el generador con `GameEngine::levelSeed` antes de cada `generateFloor`. En el prototipo, `ux0:data/vagante/semilla-*.cfg` con un número (`SEMILLA=n` en `jugar.sh`) fija la semilla al arrancar y al reiniciar tras morir.
 - 043a/043b, VISTO: dos arranques con la semilla 777 dan los mismos 6 pisos (mismas reparaciones y mismos enemigos por piso).
+
+## Builds 044–048: cierre de la fase 1 (17-12-2026, .48)
+- **config.ini (lector propio de `.ini`)**, VISTO 044: se crea `ux0:data/vagante/config/config.ini` con los valores por defecto y se leen 7 valores ([juego] piloto/semilla/recorrido, [video] minimapa/dxt, [mando] saltar/atacar).
+- **Pools de vitaGL**, VISTO: VRAM 96 MiB (75,9 libres con el prototipo), RAM 172 MiB (135,5 libres), PHYCONT 26 MiB, CDLG 0.
+- **RenderTexture**, VISTO: minimapa del piso (100×64). 044: 6400 quads tardaban 13–16 ms al cambiar de piso (frames de 26 ms); 045: imagen de 100×64 + un sprite, 3,9 ms, frame máximo de 16,9 ms, 0 cortes.
+- **Texturas de data.vra (2393 imágenes)**, VISTO 045: en RGBA no caben (1754 entran en 13,7 s y dejan 4 MiB de VRAM); en DXT5 caben todas (98,3 → 37,1 MiB, quedan 27 MiB) pero comprimir en la consola cuesta 40 s. 048: el prototipo en DXT5 se ve igual que en RGBA (capturas partida_046dxt0/f1 y partida_048dxt1/f1, semilla 777).
+- **Arranque**, VISTO: `vglInitExtended` 4,1 s (carga del compilador `libshacccg`); no se compila ningún shader (todos salen de `ux0:data/shader_cache/v31`). El primer dibujo de cualquier tipo tarda 1,86 s y queda escondido tras rooms.json.
+- **Agente**: subir dos archivos del mismo tamaño a la misma ruta dejó el contenido anterior (config.ini con dxt 0). Para pruebas, usar archivos `-*.cfg` con nombre nuevo (añadido `dxt-*.cfg`).

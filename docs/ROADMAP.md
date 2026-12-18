@@ -12,19 +12,21 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 - ✅ Pseudocódigo exportado: 620 archivos, 4 funciones sin descompilar.
 - ✅ Flujo de arranque del original resumido en `ARRANQUE.md`.
 
-## Fase 1 — Capa de plataforma (código propio, publicable)
+## Fase 1 — Capa de plataforma (código propio, publicable) ✅
 - ✅ Lectura e índice de `data.vra` del usuario (índice guardado: 41 ms en vez de 3,75 s).
 - ✅ Dibujo con vitaGL tras una fachada `sf::` (Sprite, formas, View 480×272 ×2): 1500 sprites a 60 fps.
-- ✅ Texto con la fuente del juego.
-- ✅ Mando y efectos de sonido.
-- ✅ Música AAC por hardware: 0,08 ms de CPU por frame.
+- ✅ Texto con la fuente del juego; mando y efectos de sonido; música AAC por hardware (0,08 ms por frame).
 - ✅ Registro en un hilo del núcleo 1 (quitó el frame perdido de 33 ms).
-- ⬜ `RenderTexture` sin verificar (minimapa y transiciones; reutilizar 1–2 como mucho, lección de Momodora).
-- ⬜ Lector de `.ini` propio para `Config` e `Input`; configuración en `ux0:data/vagante/config`.
-- ⬜ Medir la memoria usada de verdad dentro de los pools de vitaGL.
-- ⬜ Estrategia de texturas: todas juntas ~98 MB → carga por zona o DXT.
-- ✅ 038: tirón del primer frame del título resuelto (calentamiento de shaders durante la carga); arranque ~7,2 s hasta el título.
-- ⬜ Recortar el arranque con la caché de shaders de vitaGL.
+- ✅ 038: tirón del primer frame del título resuelto (calentamiento durante la carga).
+- ✅ 045: `RenderTexture` verificado con el minimapa (3,9 ms al cambiar de piso).
+- ✅ 044: lector de `.ini` propio y `ux0:data/vagante/config/config.ini` (juego, vídeo y mando).
+- ✅ 044: pools de vitaGL medidos (VRAM 96 MiB, 75,9 libres con el prototipo; RAM 172 MiB).
+- ✅ 045/048: **estrategia de texturas decidida**: todo en RGBA no cabe (98,3 MiB); DXT5 cabe (37 MiB) y se ve igual, pero
+  comprimir en la consola cuesta 40 s. → En la fase 2, `ResourceManager` carga por acto en RGBA y, si no cabe, DXT5 desde
+  una caché comprimida que se genera una sola vez (como VDX4 en Valdis), no al vuelo en cada arranque.
+- ✅ Caché de shaders: funciona (no se compila nada). El arranque (~7 s) se va en `vglInit` (4,1 s, carga de `libshacccg`)
+  y en el primer dibujo (1,86 s, escondido). **Pendiente de tu permiso:** bajar el código de vitaGL y recompilarla para que
+  arranque el compilador solo si falta un shader (−4 s).
 
 ## Prototipo jugable (builds 015–032) 🟡
 - ✅ Salas reales del acto 1, caballero, rata, limo y murciélago, ataque, vida, muerte, escaleras.
@@ -71,4 +73,5 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 
 ## Próximos pasos
 1. Cerrar la fase 2.1: corte del salto al soltar el botón y caída máxima del jugador.
-2. Empezar `ResourceManager` y medir la carga completa en la Vita.
+2. (Opcional) vitaGL con el compilador de shaders bajo demanda: arranque −4 s.
+3. Empezar `ResourceManager` (carga por acto, caché DXT5) y medir la carga completa en la Vita.

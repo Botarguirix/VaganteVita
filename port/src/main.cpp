@@ -155,6 +155,7 @@ int main() {
                 game.fixedSeed = strtoul(buf, nullptr, 10) ? (uint32_t)strtoul(buf, nullptr, 10) : 12345u;
                 LOGI("mundo fijo por %s: semilla %u", de.d_name, game.fixedSeed);
             }
+            else if (!strncmp(de.d_name, "dxt-", 4)) { gfx::setDxt(true); LOGI("texturas en DXT5 por %s", de.d_name); }
             else if (!strncmp(de.d_name, "prueba-texturas-", 16)) { texTest = true; LOGI("prueba de texturas activada por %s", de.d_name); }
             else if (!strncmp(de.d_name, "recorrido-", 10)) {
                 // recorrido: el archivo dice cuántos segundos quedarse en cada piso (20 si está vacío)
