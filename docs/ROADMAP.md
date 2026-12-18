@@ -47,7 +47,9 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
    ✅ 067–069: **el prototipo carga con él** (texturas y sonidos enlazados sin copiar; listo 1,0 s después de empezar con la
    caché DXT5; música del título a los 2,36 s; sonidos verificados en el mezclador).
    ✅ 070–072: **acto 1 completo** (2153 recursos): 5,4 s desde la caché DXT5, 52,6 MiB de VRAM libres, 60 fps, y el
-   pool RAM de 64 MiB basta. Pendiente: liberar por partes (45 ms de golpe) y cachear los sonidos ya convertidos.
+   pool RAM de 64 MiB basta.
+   ✅ 073–079: liberar por partes (frame máx. 17,6 ms en vez de 62) y 0 cortes de audio (la música se ceba antes de sonar).
+   Opcional: cachear los sonidos ya convertidos (2,3 s de los 5,4).
 3. ⏸ `GameEngine`, entidades y colisiones: **pendiente de decidir el enfoque**. No se traducirá el código descompilado del
    juego; la opción es un motor propio que use tus datos en tiempo de ejecución y las cifras ya documentadas.
 4. `Config` e `Input` sobre el lector de `.ini`.
@@ -83,4 +85,4 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 
 ## Próximos pasos
 1. Decidir el enfoque del hito 3 (motor propio).
-2. `ResourceManager`: liberar por partes y cachear los sonidos convertidos (opcional, antes de los actos 2–4).
+2. `ResourceManager`: cachear los sonidos convertidos (opcional, antes de los actos 2–4).

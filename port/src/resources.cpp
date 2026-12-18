@@ -40,6 +40,11 @@ std::deque<Decoded*> g_ready;            // listos para subir (hilo principal)
 std::unordered_map<std::string, GfxTexture*> g_tex;
 std::unordered_map<std::string, ::SoundBuffer*> g_snd;
 std::unordered_set<std::string> g_pinned;   // de requestFiles: release() por prefijo no las toca
+// Liberación por partes: release() saca los nombres al momento y pump() destruye poco a poco (2092 de golpe = 45 ms).
+std::deque<std::string> g_releaseQ;   // prefijos liberados que aún están en las tablas
+std::deque<GfxTexture*> g_freeTex;
+struct DeadSound { ::SoundBuffer* sb; uint64_t at; };   // se borra 100 ms después de callarlo (el mezclador lo suelta)
+std::deque<DeadSound> g_freeSnd;
 Stats g_st;
 volatile int g_busy = 0;
 bool g_pendingPart = false;
@@ -178,6 +183,9 @@ int loader(SceSize, void*) {
 }
 }  // namespace
 
+static bool releasable(const std::string& name, const std::string& prefix);
+static bool drainRelease(uint64_t t0, double budgetMs);
+
 bool init(Vra* vra) {
     g_vra = vra;
     sceIoMkdir("ux0:data/vagante/cache", 0777);
@@ -196,6 +204,10 @@ bool dxtMode() { return g_dxtMode; }
 
 void shutdown() {
     if (g_run) { g_run = false; sceKernelSignalSema(g_sema, 1); sceKernelWaitThreadEnd(g_thread, nullptr, nullptr); }
+    for (auto* t : g_freeTex) gfx::destroyTexture(t);
+    g_freeTex.clear();
+    for (auto& d : g_freeSnd) delete d.sb;
+    g_freeSnd.clear();
     for (auto& kv : g_tex) gfx::destroyTexture(kv.second);
     g_tex.clear();
     for (auto& kv : g_snd) delete kv.second;
@@ -239,6 +251,14 @@ void pump(double budgetMs) {
     static int partRow = 0;
     const size_t kStrip = 32 * 1024;
     uint64_t t0 = logNowUs();
+    // primero lo que hay que liberar (también con el presupuesto del frame)
+    drainRelease(t0, budgetMs);
+    while (!g_freeTex.empty() && (logNowUs() - t0) / 1e3 < budgetMs) {
+        gfx::destroyTexture(g_freeTex.front()); g_freeTex.pop_front(); g_st.freed++;
+    }
+    while (!g_freeSnd.empty() && logNowUs() - g_freeSnd.front().at > 100000 && (logNowUs() - t0) / 1e3 < budgetMs) {
+        delete g_freeSnd.front().sb; g_freeSnd.pop_front(); g_st.freed++;
+    }
     while ((logNowUs() - t0) / 1e3 < budgetMs) {
         if (part) {
             int rows = (int)(kStrip / ((size_t)part->w * 4)); if (rows < 1) rows = 1;
@@ -281,8 +301,14 @@ void pump(double budgetMs) {
 }
 
 bool idle() { Lock l; return g_prefixes.empty() && g_ready.empty() && !g_busy && !g_pendingPart; }
+size_t pendingFree() { return g_releaseQ.size() + g_freeTex.size() + g_freeSnd.size(); }
 
-GfxTexture* get(const std::string& name) { auto it = g_tex.find(name); return it == g_tex.end() ? nullptr : it->second; }
+static bool releasableAny(const std::string& name);
+static bool beingReleased(const std::string& name) { return releasableAny(name); }
+GfxTexture* get(const std::string& name) {
+    auto it = g_tex.find(name);
+    return it == g_tex.end() || beingReleased(name) ? nullptr : it->second;
+}
 GfxTexture* firstWithPrefix(const std::string& prefix) {
     GfxTexture* best = nullptr; size_t area = 0;   // la más grande del grupo, para que se vea algo
     for (auto& kv : g_tex)
@@ -291,19 +317,61 @@ GfxTexture* firstWithPrefix(const std::string& prefix) {
         }
     return best;
 }
-const ::SoundBuffer* sound(const std::string& name) { auto it = g_snd.find(name); return it == g_snd.end() ? nullptr : it->second; }
+const ::SoundBuffer* sound(const std::string& name) {
+    auto it = g_snd.find(name);
+    return it == g_snd.end() || beingReleased(name) ? nullptr : it->second;
+}
+
+static bool releasable(const std::string& name, const std::string& prefix) {
+    return !name.compare(0, prefix.size(), prefix) && !g_pinned.count(name);
+}
 
 unsigned release(const std::string& prefix) {
-    unsigned n = 0;
-    for (auto it = g_tex.begin(); it != g_tex.end();) {
-        if (!it->first.compare(0, prefix.size(), prefix) && !g_pinned.count(it->first)) { gfx::destroyTexture(it->second); it = g_tex.erase(it); n++; }
-        else ++it;
+    // Solo se anota el prefijo: quitarlas de las tablas (11 ms con 2092, build 073) y destruirlas (45 ms, 070) se
+    // hace en pump() con el presupuesto del frame. Desde ya, get()/sound() no las dan.
+    // Ni siquiera se cuentan: recorrer las tablas una vez por grupo costaba 19,7 ms con 30 grupos (build 076).
+    g_releaseQ.push_back(prefix);
+    return 0;
+}
+
+static bool releasableAny(const std::string& name) {
+    for (auto& p : g_releaseQ) if (releasable(name, p)) return true;
+    return false;
+}
+
+// Saca de las tablas lo de los prefijos liberados, hasta agotar el presupuesto; sigue en el frame siguiente desde el
+// mismo punto (cursor = clave por la que iba). Una pasada atiende a todos los prefijos a la vez. Si entre frames se
+// suben texturas y la tabla se reordena, alguna puede quedar atrás: se repiten pasadas hasta que una no quite nada.
+static bool drainRelease(uint64_t t0, double budgetMs) {
+    static int table = 0;            // 0 texturas, 1 sonidos
+    static std::string cursor;       // vacío: desde el principio
+    static unsigned removedPass = 0;
+    if (g_releaseQ.empty()) return true;
+    unsigned k = 0;
+    auto out = [&]() { return (++k & 15) == 0 && (logNowUs() - t0) / 1e3 >= budgetMs; };
+    if (table == 0) {
+        auto it = cursor.empty() ? g_tex.begin() : g_tex.find(cursor);
+        if (it == g_tex.end() && !cursor.empty()) it = g_tex.begin();
+        for (; it != g_tex.end();) {
+            if (out()) { cursor = it->first; return false; }
+            if (releasableAny(it->first)) { g_freeTex.push_back(it->second); it = g_tex.erase(it); g_st.released++; removedPass++; }
+            else ++it;
+        }
+        table = 1; cursor.clear();
     }
-    for (auto it = g_snd.begin(); it != g_snd.end();) {
-        if (!it->first.compare(0, prefix.size(), prefix) && !g_pinned.count(it->first)) { delete it->second; it = g_snd.erase(it); n++; }
-        else ++it;
+    auto it = cursor.empty() ? g_snd.begin() : g_snd.find(cursor);
+    if (it == g_snd.end() && !cursor.empty()) it = g_snd.begin();
+    for (; it != g_snd.end();) {
+        if (out()) { cursor = it->first; return false; }
+        if (releasableAny(it->first)) {
+            audio::stopBuffer(it->second); g_freeSnd.push_back({it->second, logNowUs()}); it = g_snd.erase(it);
+            g_st.released++; removedPass++;
+        } else ++it;
     }
-    return n;
+    table = 0; cursor.clear();
+    if (!removedPass) g_releaseQ.clear();   // una pasada completa sin quitar nada: terminado
+    removedPass = 0;
+    return g_releaseQ.empty();
 }
 
 const Stats& stats() { return g_st; }

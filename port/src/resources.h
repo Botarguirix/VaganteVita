@@ -17,7 +17,7 @@ class Vra;
 namespace res {
 
 struct Stats {
-    unsigned queued = 0, decoded = 0, uploaded = 0, failed = 0;
+    unsigned queued = 0, decoded = 0, uploaded = 0, failed = 0, released = 0, freed = 0;
     unsigned sounds = 0, dxtImages = 0, cacheHits = 0, cacheWrites = 0;
     double requestMs = 0, readMs = 0, decodeMs = 0, compressMs = 0, uploadMs = 0, maxUploadFrameMs = 0;
     double soundMs = 0, cacheMs = 0, cacheWriteMs = 0;
@@ -43,7 +43,10 @@ const ::SoundBuffer* sound(const std::string& name);   // .wav ya en PCM, para a
 // Modo DXT5: las imágenes de cada grupo se comprimen una vez (núcleo 2) y se guardan en ux0:data/vagante/cache/dxt/
 void setDxt(bool on);
 bool dxtMode();
-unsigned release(const std::string& prefix); // borra de la GPU las del prefijo; devuelve cuántas
+// Libera las del prefijo: get()/sound() dejan de darlas al momento; pump() las quita y destruye poco a poco.
+// Devuelve 0 (no las cuenta, para no recorrer las tablas aquí; ver stats().released / freed).
+unsigned release(const std::string& prefix);
+size_t pendingFree();   // cuántas faltan por destruir
 const Stats& stats();
 void resetStats();
 size_t loadedCount();

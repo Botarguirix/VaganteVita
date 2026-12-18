@@ -222,7 +222,7 @@ int main() {
         uint64_t dtUs = now - last; last = now;
         acc += dtUs; frames++; if (dtUs > worst) worst = dtUs;
         // Frame lento (> 40 ms): desglose del frame que acaba de terminar, para cazar los tirones de ~84 ms
-        if (dtUs > (resPhase == 1 ? 20000u : 40000u))
+        if (dtUs > (resPhase == 1 || resPhase == 4 ? 20000u : 40000u))
             LOGP("[frame lento] %.1f ms: entrada %.2f, lógica %.2f, lote %.2f, swap %.2f, resto %.2f | texturas nuevas %u | piso %u",
                  dtUs / 1e3, pollMs, game.logicMs, game.drawMs, game.swapMs,
                  dtUs / 1e3 - pollMs - game.logicMs - game.drawMs - game.swapMs, gfx::texturesCreated() - texSeen, game.floorNum());
@@ -234,7 +234,7 @@ int main() {
         game.frame(dtUs / 1e6f);
         res::pump(1.0);   // sube a la GPU lo ya descodificado: ~1 ms por frame (más de ~3 ms ya alarga el frame, 058)
         if (resTest) {
-            if (resPhase == 1 && dtUs > resWorstUs) resWorstUs = dtUs;
+            if (resPhase == 1 && dtUs > resWorstUs) resWorstUs = dtUs;   // (fase 4 lo mide abajo)
             if (resPhase == 0 && logNowUs() + 1000000 >= resStart && !resPools) { gfx::logPools("antes de ResourceManager"); resPools = true; }
             if (resPhase == 0 && logNowUs() >= resStart) {
                 res::resetStats();   // sin lo que ya cargó el prototipo
@@ -283,9 +283,18 @@ int main() {
                 uint64_t tr = logNowUs();
                 unsigned freed = 0;
                 for (int g = 0; g < nGroups; g++) freed += res::release(groups[g]);
-                LOGP("[recursos] liberadas %u en %.1f ms", freed, (logNowUs() - tr) / 1e3);
-                gfx::logPools("tras liberar");
-                resPhase = 2;
+                (void)freed;
+                LOGP("[recursos] liberación pedida en %.2f ms (%d grupos; se quitan y destruyen por partes en pump)",
+                     (logNowUs() - tr) / 1e3, nGroups);
+                resT0 = logNowUs(); resWorstUs = 0; resPhase = 4;
+            } else if (resPhase == 4) {
+                if (dtUs > resWorstUs) resWorstUs = dtUs;
+                if (!res::pendingFree()) {
+                    LOGP("[recursos] liberación por partes terminada: %u quitadas, %u destruidas en %.0f ms, frame máx %.1f ms",
+                         res::stats().released, res::stats().freed, (logNowUs() - resT0) / 1e3, resWorstUs / 1e3);
+                    gfx::logPools("tras liberar");
+                    resPhase = 2;
+                }
             }
         }
         sumLogic += game.logicMs; sumDraw += game.drawMs; if (game.logicMs > maxLogic) maxLogic = game.logicMs;

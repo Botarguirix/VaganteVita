@@ -4,6 +4,24 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Liberación por partes y corte de audio al arrancar (builds 073–079)
+- **Corte de audio:** no venía de la caché. Al arrancar la música, `playMusicAac` la activaba con el anillo vacío, y el
+  primer bloque del mezclador lo contaba como corte. Por eso salía 1 corte en los primeros 5 s en 17 partidas (018–072).
+  - Ahora se descodifican 4 tramas antes de activarla (12,4 ms, ~93 ms de margen).
+  - El mezclador ya no espera al cerrojo de la música cuando no hay OGG sonando.
+  - Resultado: **0 cortes en 073–079**.
+- **Liberar el acto sin tirón:** `res::release()` solo anota el prefijo (0,06 ms), y `get()`/`sound()` dejan de dar esos
+  recursos al momento. `pump()`, con el mismo límite de 1 ms por frame, hace el resto:
+  - quita los recursos de las tablas, con un cursor que sigue en el frame siguiente;
+  - destruye las texturas;
+  - borra los sonidos 100 ms después de callarlos (`audio::stopBuffer`).
+- Por el camino:
+  - en 073, destruir por partes dejó la liberación en 28 ms;
+  - en 076, contar por grupo la subió a 36 ms (recorrer 30 veces las tablas cuesta 19,7 ms).
+  - Al final se recorren las tablas una sola vez para todos los prefijos.
+- **Medido en la .48 (078 DXT5, 079 RGBA):** 2092 liberadas en 0,85–0,88 s, **frame máx. 17,6 ms** (antes 62 ms). La VRAM
+  vuelve a su nivel (78,2 MiB libres en DXT5, 74,9 en RGBA).
+
 ## 18-12-2026 — Acto 1 completo cargado con el ResourceManager (builds 070–072)
 - Prueba nueva `acto-*.cfg` / `ACTO=1` en `jugar.sh`: a los 5 s de partida pide todo lo que usaría el acto 1 (cuevas),
   estimado por los nombres de `data.vra`:

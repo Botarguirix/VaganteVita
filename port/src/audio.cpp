@@ -107,22 +107,26 @@ int aacNext() {
 }
 SceUID g_mlock;
 
+// Una trama AAC al anillo (con g_mlock tomado). Devuelve frames; 0 = fin.
+int decodeOne() {
+    int frames = aacNext();
+    if (!frames) g_m.ended = true;
+    uint32_t w = g_m.wr;
+    for (int i = 0; i < frames; i++) {
+        uint32_t k = (w + i) % Music::RINGF;
+        g_m.ring[k * 2] = g_m.pcm[i * 2]; g_m.ring[k * 2 + 1] = g_m.pcm[i * 2 + 1];
+    }
+    g_m.wr = w + frames;
+    return frames;
+}
+
 // Hilo decodificador: pide tramas al chip de audio mientras haya hueco; la espera al chip no frena el mezclador.
 int decThread(SceSize, void*) {
     while (g_decRun) {
         sceKernelLockMutex(g_mlock, 1, nullptr);
         bool work = g_m.aacOn && !g_m.ended && (g_m.wr - g_m.rd) <= Music::RINGF - SCE_AUDIODEC_AAC_MAX_SAMPLES;
         int frames = 0;
-        if (work) {
-            frames = aacNext();
-            if (!frames) g_m.ended = true;
-            uint32_t w = g_m.wr;
-            for (int i = 0; i < frames; i++) {
-                uint32_t k = (w + i) % Music::RINGF;
-                g_m.ring[k * 2] = g_m.pcm[i * 2]; g_m.ring[k * 2 + 1] = g_m.pcm[i * 2 + 1];
-            }
-            g_m.wr = w + frames;
-        }
+        if (work) frames = decodeOne();
         sceKernelUnlockMutex(g_mlock, 1);
         if (!work) sceKernelDelayThread(5000);
     }
@@ -147,6 +151,7 @@ void mixMusic(int32_t* acc) {
         g_m.rd = rd > wr ? wr : rd;
         return;
     }
+    if (!g_m.vf) return;   // sin música: no esperar al cerrojo (playMusicAac lo tiene mientras ceba el anillo)
     sceKernelLockMutex(g_mlock, 1, nullptr);
     if (g_m.vf) {
         uint32_t step = ((uint64_t)g_m.rate << 16) / RATE;
@@ -253,6 +258,9 @@ int play(const SoundBuffer* sb, float vol, float pan, float pitch) {
     }
     return -1;
 }
+void stopBuffer(const SoundBuffer* sb) {
+    for (auto& v : g_v) { const SoundBuffer* cur = sb; v.sb.compare_exchange_strong(cur, nullptr); }
+}
 void stop(int voice) { if (voice >= 0 && voice < VOICES) g_v[voice].sb = nullptr; }
 bool playMusic(const std::vector<uint8_t>& ogg, bool loop, float vol) {
     sceKernelLockMutex(g_mlock, 1, nullptr);
@@ -307,6 +315,11 @@ bool playMusicAac(const char* path, bool loop, float vol) {
     g_m.rate = 44100; g_m.ch = 2;
     g_m.loop = loop; g_m.have = g_m.at = 0; g_m.frac = 0; g_m.vol = (int)(vol * 4096);
     g_m.wr = 0; g_m.rd = 0; g_m.ended = false;
+    // Anillo cebado antes de activar la música: si no, el mezclador encontraba el anillo vacío en su primer bloque y lo
+    // contaba como corte (1 corte al arrancar en 17 partidas, 018–072). 4 tramas = ~93 ms de margen.
+    uint64_t tp = logNowUs();
+    for (int i = 0; i < 4 && !g_m.ended; i++) decodeOne();
+    LOGP("[audio] música cebada: %u frames en %.1f ms", (unsigned)g_m.wr.load(), (logNowUs() - tp) / 1e3);
     g_m.aacOn = true;
     sceKernelUnlockMutex(g_mlock, 1);
     LOGI("música AAC por hardware: %s (%u KB)", path, (unsigned)(g_m.aac.size() / 1024));

@@ -22,6 +22,7 @@ bool playMusic(const std::vector<uint8_t>& ogg, bool loop, float vol = 1.f);
 // Música AAC (ADTS) decodificada por hardware con sceAudiodec; es la ruta principal.
 bool playMusicAac(const char* path, bool loop, float vol = 1.f);
 float hwDecodeUsPerFrame();
+void stopBuffer(const SoundBuffer* sb);   // calla las voces que lo usan (antes de borrarlo)
 unsigned sfxPlayed();           // efectos lanzados (play) desde el arranque
 unsigned sfxDone();             // efectos que el mezclador ha sonado hasta el final
 unsigned underruns();          // bloques en los que la música llegó tarde  // µs de espera de CPU por trama AAC (1024 muestras)

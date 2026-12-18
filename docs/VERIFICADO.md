@@ -169,3 +169,11 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **No verificado:**
   - que la lista coincida con la que pediría el juego original: es una estimación por nombres, y no lee el código del original;
   - los actos 2 a 4 y el final.
+
+## Builds 073–079: liberación por partes y corte de audio (18-12-2026, .48)
+- **Música cebada antes de activarla**, VISTO (registro): 0 cortes en 073, 074, 075, 076, 077, 078 y 079, en RGBA y DXT5,
+  con el acto entero cargando. Antes salía 1 corte al arrancar en 17 partidas.
+- **Liberación por partes**, VISTO 078–079: pedirla 0,06 ms; 2092 recursos quitados y destruidos en 0,85–0,88 s; frame
+  máx. 17,6 ms; la VRAM vuelve a su nivel. Antes: 45 ms de golpe y un frame de 62 ms (070–072).
+- **No verificado:** que no suene un efecto ya borrado. Se calla con `stopBuffer` y se borra 100 ms después, pero no he
+  provocado el caso a propósito.
