@@ -99,7 +99,8 @@ enum ShotKind { ShotDragonFire, ShotAcid, ShotArrow, ShotMagic, ShotFire, ShotIc
 // Objetos (Item::ItemType del PDB): oro, pociones, pergaminos, armas de attacks.json y equipo. El equipo y los
 // pergaminos usan el valor de ItemType tal cual (casco 123 + n, n = 0–15, igual que su sitio en items-armor.png).
 enum ItemKind {
-    ItemGold = 0, ItemPotionHeal = 6, ItemPotionStrUp = 13, ItemPotionVitUp = 17,
+    ItemGold = 0, ItemPotionHeal = 6, ItemPotionPoison = 7, ItemPotionMagic = 12, ItemPotionStrUp = 13, ItemPotionIntUp = 14,
+    ItemPotionDexUp = 15, ItemPotionLukUp = 16, ItemPotionVitUp = 17, ItemPotionStrDown = 23, ItemPotionVitDown = 27,
     ItemScrollReveal = 34, ItemScrollEnchant, ItemScrollTeleport, ItemScrollChaos, ItemScrollRecharge, ItemScrollUncurse,
     ItemScrollIdentify, ItemScrollJump,                                            // 34–41
     ItemWeapon = 43,
@@ -119,10 +120,12 @@ struct Item {
     float t = 0;
     int price = 0;                             // > 0: en un pedestal de la tienda
     int charges = -1;                          // varitas: cargas que le quedan (-1: no es varita)
+    bool identified = true, cursed = false;    // equipo (Item::identified, Item::cursed): sin identificar no se ven sus valores
     bool gone = false;
 };
 inline bool isEquip(int k) { return k >= ItemAmulet && k < ItemEquipEnd; }
 inline bool isScroll(int k) { return k >= ItemScrollReveal && k <= ItemScrollJump; }
+inline bool isPotion(int k) { return k > 5 && k < 32; }
 int equipSlotOf(int kind);                     // ranura natural (los anillos, SlotRing1)
 std::string itemName(const Item& it);
 struct Chest { sf::Vector2f pos; int type = 0; bool open = false; float t = 0; };
@@ -260,6 +263,11 @@ public:
     unsigned spellUses[12] = {}, noCharges = 0, noManaTries = 0, tilesDug = 0, statusTicks = 0, statusHits = 0, chains = 0,
              keeperAngered = 0, keeperKilled = 0, itemsStolen = 0, keeperShots = 0;
     static const char* spellName(int fx);
+    // identificar y maldiciones
+    int testIdent = 0;                    // identificar-*.cfg: pociones, pergaminos y un anillo maldito sin identificar
+    unsigned potionsLearned = 0, scrollsLearned = 0, itemsIdentified = 0, cursedWorn = 0, curseBlocked = 0, uncursed = 0;
+    unsigned knownPotions() const;
+    unsigned knownScrolls() const;
     int gold = 0;
     unsigned goldPicked = 0, itemsPicked = 0, chestsOpened = 0, chestsPlaced = 0, potionsDrunk = 0, itemsBought = 0,
              itemsEquipped = 0, itemsDropped = 0, shopsPlaced = 0, buyNoGold = 0, goldDropped = 0;
@@ -316,6 +324,11 @@ private:
     void wear(int i);                     // ponerse el equipo de la casilla i
     void takeOff(int slot);               // quitarse el de una ranura (a la mochila)
     void readScroll(int i);
+    void newRunLooks(uint32_t seed);      // colores de pociones y pergaminos barajados por partida (ItemGenerator::potionProperties)
+    void learn(int kind, const char* how);
+    void randomPotion(Item& it);
+    int identStage_ = 0;
+    float identT_ = 0;
     void castSpell();                     // efecto de la varita o vara en la mano (magic.cpp)
     void blink(float dir);
     void shotEffect(Shot& s, Enemy& e, int dmg);   // fuego, hielo, veneno y rayo al tocar

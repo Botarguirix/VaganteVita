@@ -267,3 +267,12 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Tendero**, VISTO (registro y captura 140): robo con abajo dos veces, se enfada, persigue y dispara (9 perdigones).
 - **No verificado:** golpear al tendero tranquilo; matarlo y su oro; los estados de quemado y veneno haciendo daño (en las
   pruebas, el golpe ya mataba a la rata); comparar con el PC.
+
+## Builds 143–144: identificar y objetos malditos (18-12-2026, .48)
+- **Nombres ocultos y aspectos barajados**, VISTO (registro 143): «pocion amarilla», «frasco morada», «pergamino ocre»,
+  «casco ?», «anillo ?».
+- **Beber y leer dan a conocer**, VISTO (registro 143): el frasco morado era veneno (vida 80/100).
+- **Identificar**, VISTO (registro 143): 4 objetos identificados, entre ellos el anillo maldito (DES −2).
+- **Maldito**, VISTO (registro y captura 143): puesto, DES baja a 0 y no se puede quitar; tras quitar maldición, sale.
+- **No verificado:** las pociones de magia, inteligencia, destreza, suerte, debilidad y fragilidad bebidas en la consola;
+  un maldito que salga del botín en partida normal; comparar con el PC.

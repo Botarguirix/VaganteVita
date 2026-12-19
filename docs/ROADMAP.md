@@ -5,7 +5,7 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 
 **Cómo está:** la capa de plataforma está cerrada y el motor propio (hito 3) ya tiene combate, monstruos, jefes del acto
 1, todas las armas, cinco clases, objetos, mochila, tienda, equipo, pergaminos, varitas con sus efectos, maná y el
-tendero que se enfada, a 60 fps en la .48. Casi todos los
+tendero que se enfada, identificar y objetos malditos, a 60 fps en la .48. Casi todos los
 valores son provisionales hasta compararlos con el PC (hito 4).
 
 ## Hitos
@@ -13,7 +13,7 @@ valores son provisionales hasta compararlos con el PC (hito 4).
 |---|---|---|
 | 1 | Valores del original (PDB y cifras sueltas) | ✅ |
 | 2 | `ResourceManager`: acto 1 entero en 2,74 s, caché DXT5, 0 cortes de audio | ✅ |
-| 3 | Motor propio sobre tus datos: combate, monstruos, jefes, armas, clases, objetos, equipo | 🟡 casi |
+| 3 | Motor propio sobre tus datos: combate, monstruos, jefes, armas, clases, objetos, equipo, magia | ✅ (provisional) |
 | 4 | **Primer piso jugable y fiel**: lo provisional comparado con el PC y corregido | ⬜ |
 | 5 | **Acto 1 completo**: trampas de `rooms.json`, santuarios, agua, tendero, jefe al final del acto | ⬜ |
 | 6 | Menús y partida: título y `MainMenu` originales, `Config`/`Input`, `PlayerMenu`, guardado | ⬜ |
@@ -23,7 +23,7 @@ valores son provisionales hasta compararlos con el PC (hito 4).
 
 Dentro del hito 3 (pasos de [MOTOR](MOTOR.md)): ✅ 1 combate · ✅ 2 monstruos por tabla · ✅ 3 colores y monstruos nuevos ·
 ✅ 4 lista de entidades · ✅ 5 jefes del acto 1 · ✅ 6 armas y clases · ✅ 7 objetos, mochila y tienda · ✅ 8 equipo y
-pergaminos · ✅ 9 efectos de cada varita y maná · 🟡 10 el tendero que se enfada (✅), maldiciones e identificar (⬜).
+pergaminos · ✅ 9 efectos de cada varita y maná · ✅ 10 el tendero que se enfada, maldiciones e identificar.
 
 ## Fase 0 — Viabilidad y mapa del código ✅
 - ✅ Informe de viabilidad (14-12).
@@ -109,6 +109,10 @@ pergaminos · ✅ 9 efectos de cada varita y maná · 🟡 10 el tendero que se 
   monstruo, veneno, curar, cavar, salto, caos; la rota no hace nada), cargas (`Weapon::wandCharges`) que el pergamino
   de recargar repone; las varas gastan maná, que se recupera solo. Robar (abajo dos veces sin oro) o golpear al tendero
   lo enfada: persigue, dispara perdigones y suelta oro; lo que queda en los pedestales pasa a ser gratis.
+- 🟡 (143–144) **Identificar y malditos**: colores de pociones y pergaminos barajados en cada partida
+  (`ItemGenerator::potionProperties`, `scrollProperties`, `identified`); 10 pociones (curar, veneno, magia, cinco que
+  suben un atributo y dos que lo bajan); beber o leer da a conocer el tipo; el equipo del botín llega sin identificar
+  («casco ?») y a veces maldito (`Item::cursed`): resta, y no se puede quitar hasta leer quitar maldición.
 - Santuarios, afinidades.
 - Jefes del resto de actos (🟡 los del acto 1, provisionales, 098–102), resto de actos, guardado.
 
@@ -133,10 +137,10 @@ pergaminos · ✅ 9 efectos de cada varita y maná · 🟡 10 el tendero que se 
   `tienda-*.cfg`: tienda y cofre junto al jugador en el piso 1 y 150 de oro; con el piloto, compra, abre la mochila,
   equipa y bebe. `equipo-*.cfg`: una pieza de cada ranura y pergaminos en la mochila; el piloto se los pone y los lee.
   `magia-*.cfg`: tres ratas y cada varita y vara por turno. `robo-*.cfg`: tienda sin oro; el piloto roba.
-  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x TIENDA=1 EQUIPO=1 MAGIA=1 ROBO=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  `identificar-*.cfg`: pociones, pergaminos y un anillo maldito sin identificar; el piloto los prueba.
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x TIENDA=1 EQUIPO=1 MAGIA=1 ROBO=1 IDENT=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Cerrar el hito 3: identificar pociones y pergaminos, y objetos malditos (el pergamino de quitar maldición).
-2. Hito 4: comparar en el PC lo provisional de [MOTOR](MOTOR.md) (golpe, empuje, monstruos, jefes, armas, precios,
+1. Hito 4: comparar en el PC lo provisional de [MOTOR](MOTOR.md) (golpe, empuje, monstruos, jefes, armas, precios,
    botín, defensa) y corregirlo.
-3. Hito 5: trampas de `rooms.json` (dardos, rocas, muros que se rompen), santuarios y agua.
+2. Hito 5: trampas de `rooms.json` (dardos, rocas, muros que se rompen), santuarios y agua.

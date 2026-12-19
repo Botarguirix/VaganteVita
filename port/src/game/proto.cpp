@@ -1887,6 +1887,7 @@ void Game::newFloor() {
     shots_.clear(); pendingSpawn_.clear();
     if (testBoss && floor_ == 1) spawnBoss((EnemyKind)(FirstBoss + testBoss - 1), level_.spawn() + sf::Vector2f(90, 0));
     else if (floor_ % 3 == 0) spawnBoss((EnemyKind)(FirstBoss + (floor_ / 3 - 1) % 3), level_.exit());
+    if (floor_ == 1) newRunLooks(seed_ ^ 0x51ED270B);   // partida nueva: colores de pociones y pergaminos barajados
     spawnLoot();
     prepareVariants();
     floorT_ = 0; lootT_ = 0; shopTestT_ = 0; revealed_ = false; shopStage_ = 0; invOpen_ = false;
@@ -2085,6 +2086,37 @@ void Game::frame(float dt) {
                 pad.attack = true;   // un frame: empieza el hechizo
                 LOGI("[magia] prueba %d: %s", magicStage_, n.c_str());
                 if (++magicStage_ > kN) { magicStage_ = 100; bot.plan(level_, player_.b.pos, level_.exit()); }
+            }
+        }
+        // identificar-*.cfg con el piloto: pociones, pergaminos y equipo sin identificar (un anillo maldito) en la mochila
+        // abierta; bebe, lee identificar, se pone el anillo, no se lo puede quitar, lee quitar maldición y se lo quita
+        if (testIdent && autoplay && !manual && floor_ == 1 && identStage_ < 20) {
+            identT_ += dt; pad = Pad(); bot.stuckFloor = 0;
+            auto find = [&](auto pred) { for (int i = 0; i < (int)inv_.size(); i++) if (pred(inv_[i])) return i; return -1; };
+            if (identStage_ == 0 && identT_ >= 2) {
+                for (int k : {ItemPotionHeal, ItemPotionPoison, ItemScrollIdentify, ItemScrollUncurse}) { Item it; it.kind = k; give(it); }
+                Item h; h.kind = ItemHelmet + 2; h.def = 2; h.identified = false; give(h);
+                Item r; r.kind = ItemRing + 5; r.attr = AttrStr + 1; r.attrVal = -2; r.cursed = true; r.identified = false; give(r);
+                invOpen_ = true; invSel_ = NumSlots + 1; identStage_ = 1;
+                std::string names;
+                for (auto& it : inv_) names += " [" + itemName(it) + "]";
+                LOGI("[identificar] prueba: mochila%s", names.c_str());
+            } else if (identStage_ >= 1 && identStage_ <= 6 && identT_ >= 2 + 1.5f * identStage_) {
+                int i = -1;
+                switch (identStage_) {
+                case 1: i = find([](const Item& it) { return it.kind == ItemPotionPoison; }); if (i >= 0) useSlot(i); break;
+                case 2: i = find([](const Item& it) { return it.kind == ItemScrollIdentify; }); if (i >= 0) useSlot(i); break;
+                case 3: i = find([](const Item& it) { return it.cursed; }); if (i >= 0) { invSel_ = NumSlots + i; useSlot(i); } break;
+                case 4: invSel_ = SlotRing1; takeOff(SlotRing1); break;
+                case 5: i = find([](const Item& it) { return it.kind == ItemScrollUncurse; }); if (i >= 0) useSlot(i); break;
+                case 6: invSel_ = SlotRing1; takeOff(SlotRing1); break;
+                }
+                std::string names;
+                for (auto& it : inv_) names += " [" + itemName(it) + "]";
+                LOGI("[identificar] prueba %d: mochila%s | anillo puesto %d", identStage_, names.c_str(), (int)player_.worn[SlotRing1]);
+                identStage_++;
+            } else if (identStage_ == 7 && identT_ >= 14) {
+                invOpen_ = false; identStage_ = 20; bot.plan(level_, player_.b.pos, level_.exit());
             }
         }
         if (testShop && !testSteal && autoplay && !manual && floor_ == 1 && shopStage_ < 8) {

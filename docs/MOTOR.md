@@ -136,3 +136,15 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
      contacto 3–6, 50 de oro; se enfada al robarle (abajo dos veces sin oro) o al golpearle o dispararle.
    - **Pendiente:** si la varita se rompe al vaciarse (`wandBreakChance`), los orbes de maná (`ManaOrb`) y comparar todo
      en el PC.
+10. 🟡 (builds 143–144) **Identificar y objetos malditos** (`items.cpp`).
+   - **Del original:** `ItemGenerator::potionProperties` y `scrollProperties` (aspecto de cada tipo por partida),
+     `ItemGenerator::identified` (qué tipos se conocen), `Item::identified`, `cursed`, `permanentCursed`; las pociones
+     de `Item::ItemType` (curar 6, veneno 7, magia 12, FUE/INT/DES/SUE/VIT arriba 13–17, FUE abajo 23, VIT abajo 27) y
+     los aspectos de `items/potions.png` y `items/scrolls.png`.
+   - **Provisional (mío):** 16 aspectos de poción (frascos redondos y cuadrados, 8 colores) y 12 de pergamino, barajados
+     con la semilla del mundo; beber o leer da a conocer el tipo; identificar: todo lo de la mochila y lo puesto;
+     equipo del botín sin identificar (el de la tienda, sí), 15 % maldito (−1 o −2 a un atributo, −1 de defensa);
+     ponérselo lo identifica y, si está maldito, no sale hasta leer quitar maldición (que también quita lo que restaba).
+     Efectos: curar la mitad de la vida, veneno −1/5 (no mata), magia todo el maná, las de atributo ±1. El piloto, con
+     poca vida, bebe curar si la conoce y, si no, prueba una desconocida.
+   - **Pendiente:** `permanentCursed`, armas malditas, comparar en el PC.

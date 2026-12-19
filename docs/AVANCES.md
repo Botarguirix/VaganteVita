@@ -4,6 +4,17 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Identificar objetos y objetos malditos (builds 143–144)
+- **Sin identificar:** en cada partida, los colores de pociones y pergaminos se barajan; salen como «frasco morada» o
+  «pergamino ocre» hasta que se beben o se leen. El equipo del botín llega como «casco ?» y se identifica al ponérselo.
+- **Diez pociones:** curar, veneno, magia (todo el maná), cinco que suben un atributo y dos que lo bajan.
+- **Pergaminos que faltaban:** identificar (todo lo de la mochila y lo puesto) y quitar maldición.
+- **Malditos:** el 15 % del equipo del botín (provisional): resta a un atributo y no se puede quitar ni cambiar.
+- **Medido en la .48** (60 fps, frame máximo 20,1 ms), 143 `IDENT=1`: «frasco morada» era veneno; identificar revela
+  curar, quitar maldición, el casco y el anillo (DES −2, maldito); el anillo puesto no sale; tras quitar maldición, sí.
+  144: partida normal de 2 min sin fallos.
+- **Hito 3 cerrado** (todo provisional hasta compararlo con el PC en el hito 4).
+
 ## 18-12-2026 — Varitas, maná y el tendero (builds 135–142)
 - **Varitas** (`magic.cpp`): cada una con su efecto. Fuego quema, hielo congela, rayo salta a otro monstruo, veneno,
   curar, cavar (rompe roca), salto (atraviesa paredes) y caos (otra al azar). La rota no hace nada. Las varitas tienen

@@ -10,6 +10,14 @@
 #include <cstring>
 
 namespace proto {
+// Aspecto de cada poción y pergamino en esta partida (como ItemGenerator::potionProperties / scrollProperties del
+// original) y si ya se conoce (ItemGenerator::identified). Pociones: 16 aspectos de potions.png (las filas 0–1, frasco
+// redondo, y 6–7, frasco cuadrado; 4 colores por fila); pergaminos: los 12 colores de scrolls.png.
+static int g_look[64];
+static bool g_known[64];
+static const char* const kPotionColor[8] = {"roja", "azul", "verde", "naranja", "marron", "turquesa", "morada", "amarilla"};
+static const char* const kScrollColor[12] = {"gris", "ocre", "marron", "morado", "rosa", "rojo", "verde", "azul", "lima",
+                                             "oliva", "turquesa", "dorado"};
 namespace {
 
 uint32_t rnd(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
@@ -28,9 +36,18 @@ const std::vector<const game::WeaponDef*>& usableWeapons() {
     return v;
 }
 
-// Aspecto de cada poción en potions.png (celdas de 20 px: grande en la columna par, pequeña al lado). En el original el
-// color de cada poción se baraja en cada partida; aquí es fijo (provisional).
-int potionCol(int kind) { return kind == ItemPotionHeal ? 0 : kind == ItemPotionVitUp ? 2 : 4; }
+// Las pociones que hay (Item::ItemType) y sus nombres reales.
+const int kPotions[] = {ItemPotionHeal, ItemPotionPoison, ItemPotionMagic, ItemPotionStrUp, ItemPotionIntUp, ItemPotionDexUp,
+                        ItemPotionLukUp, ItemPotionVitUp, ItemPotionStrDown, ItemPotionVitDown};
+const int kNumPotions = 10;
+const char* potionReal(int k) {
+    switch (k) {
+    case ItemPotionHeal: return "curar"; case ItemPotionPoison: return "veneno"; case ItemPotionMagic: return "magia";
+    case ItemPotionStrUp: return "fuerza"; case ItemPotionIntUp: return "inteligencia"; case ItemPotionDexUp: return "destreza";
+    case ItemPotionLukUp: return "suerte"; case ItemPotionVitUp: return "vitalidad"; case ItemPotionStrDown: return "debilidad";
+    case ItemPotionVitDown: return "fragilidad"; default: return "?";
+    }
+}
 
 void drawSub(sf::RenderTarget& rt, const sf::Texture& t, sf::IntRect r, sf::Vector2f center, float scale = 1, bool flip = false) {
     sf::Sprite s(t, r);
@@ -70,9 +87,6 @@ std::string itemName(const Item& it) {
     char b[96];
     switch (it.kind) {
     case ItemGold: return "oro";
-    case ItemPotionHeal: return "pocion de curar";
-    case ItemPotionStrUp: return "pocion de fuerza";
-    case ItemPotionVitUp: return "pocion de vitalidad";
     case ItemWeapon:
         if (!it.weapon) return "arma";
         if (it.plus) snprintf(b, sizeof b, "%s +%d", it.weapon->name.c_str(), it.plus);
@@ -80,16 +94,26 @@ std::string itemName(const Item& it) {
         if (it.charges >= 0) snprintf(b + strlen(b), sizeof b - strlen(b), " (%d)", it.charges);   // cargas de la varita
         return b;
     }
-    if (isScroll(it.kind)) return std::string("pergamino de ") + kScroll[it.kind - ItemScrollReveal];
+    if (isPotion(it.kind)) {
+        if (g_known[it.kind]) return std::string("pocion de ") + potionReal(it.kind);
+        int l = g_look[it.kind];
+        return std::string(l < 8 ? "pocion " : "frasco ") + kPotionColor[l % 8];
+    }
+    if (isScroll(it.kind)) {
+        if (g_known[it.kind]) return std::string("pergamino de ") + kScroll[it.kind - ItemScrollReveal];
+        return std::string("pergamino ") + kScrollColor[g_look[it.kind] % 12];
+    }
     if (isEquip(it.kind)) {
         std::string s = kSlot[equipSlotOf(it.kind)];
+        if (!it.identified) return s + " ?";
         if (it.plus) { snprintf(b, sizeof b, " +%d", it.plus); s += b; }
         std::string d;
         if (it.def) { snprintf(b, sizeof b, "def %d", it.def); d += b; }
         if (it.attr >= AttrStr && it.attr <= AttrLuk) {
-            snprintf(b, sizeof b, "%s%s +%d", d.empty() ? "" : ", ", kAttr[it.attr - AttrStr], it.attrVal); d += b;
+            snprintf(b, sizeof b, "%s%s %+d", d.empty() ? "" : ", ", kAttr[it.attr - AttrStr], it.attrVal); d += b;
         }
         if (!d.empty()) s += " (" + d + ")";
+        if (it.cursed) s += " maldito";
         return s;
     }
     return "?";
@@ -103,6 +127,44 @@ static void randomEquip(Item& it, uint32_t& r) {
     int s = equipSlotOf(it.kind);
     it.def = s == SlotChest ? between(r, 2, 4) : (s == SlotNeck || s == SlotRing1) ? 0 : between(r, 1, 2);
     if (it.def == 0 || between(r, 0, 99) < 30) { it.attr = AttrStr + (int)(rnd(r) % 7); it.attrVal = 1; }
+    it.identified = false;
+    // maldito (provisional: 15 %): resta 1–2 a un atributo y 1 de defensa, y no se puede quitar
+    if (between(r, 0, 99) < 15) {
+        it.cursed = true; it.attr = AttrStr + (int)(rnd(r) % 7); it.attrVal = -between(r, 1, 2); it.def = std::max(0, it.def - 1);
+    }
+}
+
+// Partida nueva: cada poción y cada pergamino recibe un aspecto distinto al azar y nadie se conoce todavía.
+void Game::newRunLooks(uint32_t seed) {
+    int looks[16];
+    for (int i = 0; i < 16; i++) looks[i] = i;
+    for (int i = 15; i > 0; i--) std::swap(looks[i], looks[rnd(seed) % (unsigned)(i + 1)]);
+    for (int i = 0; i < kNumPotions; i++) g_look[kPotions[i]] = looks[i];
+    int sl[12];
+    for (int i = 0; i < 12; i++) sl[i] = i;
+    for (int i = 11; i > 0; i--) std::swap(sl[i], sl[rnd(seed) % (unsigned)(i + 1)]);
+    for (int k = ItemScrollReveal; k <= ItemScrollJump; k++) g_look[k] = sl[k - ItemScrollReveal];
+    for (bool& b : g_known) b = false;
+    LOGI("objetos: aspectos barajados (curar = %s, identificar = pergamino %s)", kPotionColor[g_look[ItemPotionHeal] % 8],
+         kScrollColor[g_look[ItemScrollIdentify]]);
+}
+unsigned Game::knownPotions() const { unsigned n = 0; for (int k : kPotions) n += g_known[k]; return n; }
+unsigned Game::knownScrolls() const { unsigned n = 0; for (int k = ItemScrollReveal; k <= ItemScrollJump; k++) n += g_known[k]; return n; }
+void Game::learn(int kind, const char* how) {
+    if (kind < 0 || kind >= 64 || g_known[kind]) return;
+    Item it; it.kind = kind;
+    std::string before = itemName(it);
+    g_known[kind] = true;
+    (isPotion(kind) ? potionsLearned : scrollsLearned)++;
+    LOGI("identificar: %s era %s (%s)", before.c_str(), itemName(it).c_str(), how);
+}
+// Poción al azar (provisional): curar 35 %, magia y veneno 10 % cada una, las cinco que suben un atributo 7 %, las dos
+// que lo bajan 5 %.
+void Game::randomPotion(Item& it) {
+    int p = between(lootRng_, 0, 99);
+    it.kind = p < 35 ? ItemPotionHeal : p < 45 ? ItemPotionMagic : p < 55 ? ItemPotionPoison : p < 62 ? ItemPotionStrUp
+            : p < 69 ? ItemPotionIntUp : p < 76 ? ItemPotionDexUp : p < 83 ? ItemPotionLukUp : p < 90 ? ItemPotionVitUp
+            : p < 95 ? ItemPotionStrDown : ItemPotionVitDown;
 }
 
 // Objeto al azar (provisional): pociones 35 %, pergaminos 25 %, equipo 25 %, armas 15 %; tier > 0 (cofre grande,
@@ -119,7 +181,7 @@ void Game::randomItem(Item& it, int tier) {
     }
     else if (r >= 60) randomEquip(it, lootRng_);
     else if (r >= 35) it.kind = ItemScrollReveal + (int)(rnd(lootRng_) % 8);
-    else { int p = between(lootRng_, 0, 99); it.kind = p < 60 ? ItemPotionHeal : p < 80 ? ItemPotionVitUp : ItemPotionStrUp; }
+    else randomPotion(it);
     it.count = 1;
 }
 
@@ -148,9 +210,9 @@ void Game::placeShop(sf::Vector2f at) {
     for (int i = 0; i < 3; i++) {
         Item it;
         if (i == 0) it.kind = ItemPotionHeal;
-        else if (i == 1) randomItem(it, 1);
+        else if (i == 1) { randomItem(it, 1); it.identified = true; }   // el equipo de la tienda se ve (provisional)
         else if (between(lootRng_, 0, 1)) it.kind = ItemScrollReveal + (int)(rnd(lootRng_) % 8);
-        else it.kind = between(lootRng_, 0, 1) ? ItemPotionVitUp : ItemPotionStrUp;
+        else do randomPotion(it); while (it.kind == ItemPotionHeal);
         // precios (provisionales): arma 40–70, equipo 30 + 10 por punto, pergamino 30, pociones 25 y 60
         it.price = it.kind == ItemWeapon ? 40 + 5 * between(lootRng_, 0, 6)
                  : isEquip(it.kind) ? 30 + 10 * (it.def + it.attrVal) : isScroll(it.kind) ? 30 : kPrice[i == 0 ? 0 : 2];
@@ -231,10 +293,18 @@ void Game::useSlot(int i) {
     if (i < 0 || i >= (int)inv_.size()) return;
     Item& it = inv_[i];
     switch (it.kind) {
-    case ItemPotionHeal:   // provisional: la mitad de la vida máxima
-        player_.hp = std::min(player_.maxHp, player_.hp + player_.maxHp / 2); break;
+    // efectos provisionales: curar, la mitad de la vida máxima; veneno, quita una quinta parte (no mata); magia, todo el
+    // maná; las de atributo suben o bajan 1
+    case ItemPotionHeal: player_.hp = std::min(player_.maxHp, player_.hp + player_.maxHp / 2); break;
+    case ItemPotionPoison: player_.hp = std::max(1, player_.hp - player_.maxHp / 5); hurt_.play(); break;
+    case ItemPotionMagic: player_.mp = (float)player_.maxMp; break;
     case ItemPotionVitUp: player_.vit++; player_.updateStats(); player_.hp = std::min(player_.maxHp, player_.hp + 10); break;
     case ItemPotionStrUp: player_.str++; player_.updateStats(); break;
+    case ItemPotionIntUp: player_.intel++; player_.updateStats(); break;
+    case ItemPotionDexUp: player_.dex++; player_.updateStats(); break;
+    case ItemPotionLukUp: player_.luk++; player_.updateStats(); break;
+    case ItemPotionStrDown: player_.str = std::max(0, player_.str - 1); player_.updateStats(); break;
+    case ItemPotionVitDown: player_.vit = std::max(1, player_.vit - 1); player_.updateStats(); break;
     case ItemWeapon: {
         const game::WeaponDef* old = player_.weapon;
         int oldPlus = player_.weaponPlus, oldCharges = player_.charges;
@@ -251,6 +321,7 @@ void Game::useSlot(int i) {
         return;
     }
     drinkS_.play(); potionsDrunk++;
+    learn(it.kind, "al beberla");   // beberla la da a conocer
     LOGI("objeto: bebida %s, vida %d/%d, STR %d, VIT %d", itemName(it).c_str(), player_.hp, player_.maxHp, player_.str, player_.vit);
     say(std::string("Bebes: ") + itemName(it));
     inv_.erase(inv_.begin() + i);
@@ -261,7 +332,14 @@ void Game::useSlot(int i) {
 void Game::wear(int i) {
     Item it = inv_[i];
     int s = equipSlotOf(it.kind);
-    if (s == SlotRing1 && player_.worn[SlotRing1] && !player_.worn[SlotRing2]) s = SlotRing2;
+    if (s == SlotRing1 && player_.worn[SlotRing1] && (!player_.worn[SlotRing2] || player_.equip[SlotRing1].cursed)) s = SlotRing2;
+    if (player_.worn[s] && player_.equip[s].cursed) {   // la pieza maldita puesta no sale
+        curseBlocked++; noManaS_.play(); say("No puedes quitarte " + itemName(player_.equip[s]));
+        LOGI("equipo: no se puede cambiar %s", itemName(player_.equip[s]).c_str());
+        return;
+    }
+    if (!it.identified) { it.identified = true; itemsIdentified++; }   // ponérselo lo identifica
+    if (it.cursed) { cursedWorn++; hurt_.play(); }
     bool had = player_.worn[s];
     Item old = player_.equip[s];
     player_.equip[s] = it; player_.worn[s] = true;
@@ -270,10 +348,15 @@ void Game::wear(int i) {
     (s == SlotNeck || s == SlotRing1 || s == SlotRing2 ? jewelS_ : armorS_).play();
     LOGI("equipo: puesto %s en la ranura %d (defensa %d, vida %d/%d, FUE %d DES %d INT %d)", itemName(it).c_str(), s,
          player_.defense, player_.hp, player_.maxHp, player_.stat(AttrStr), player_.stat(AttrStr + 1), player_.stat(AttrStr + 5));
-    say("Te pones: " + itemName(it));
+    say(it.cursed ? "Maldito! " + itemName(it) : "Te pones: " + itemName(it));
 }
 void Game::takeOff(int s) {
     if (s < 0 || s >= NumSlots || !player_.worn[s]) return;
+    if (player_.equip[s].cursed) {
+        curseBlocked++; noManaS_.play(); say("Esta maldito: no te lo puedes quitar");
+        LOGI("equipo: no se puede quitar %s", itemName(player_.equip[s]).c_str());
+        return;
+    }
     if ((int)inv_.size() >= InvSlots) { say("Mochila llena"); return; }
     inv_.push_back(player_.equip[s]); player_.worn[s] = false; player_.updateStats(); armorS_.play();
     LOGI("equipo: quitado %s (defensa %d)", itemName(inv_.back()).c_str(), player_.defense);
@@ -283,6 +366,7 @@ void Game::takeOff(int s) {
 // quitar maldición, identificar: no hay cargas, maldiciones ni objetos sin identificar) solo se gastan.
 void Game::readScroll(int i) {
     int k = inv_[i].kind;
+    learn(k, "al leerlo");   // leerlo lo da a conocer
     std::string name = itemName(inv_[i]);
     inv_.erase(inv_.begin() + i);
     scrollsRead++;
@@ -315,6 +399,30 @@ void Game::readScroll(int i) {
         what = "teletransporte"; break;
     }
     case ItemScrollJump: player_.b.vel.y = -7.f; player_.b.onGround = false; what = "un salto enorme"; break;
+    case ItemScrollIdentify: {   // identificar (provisional): todo lo de la mochila y lo puesto
+        unsigned n = 0;
+        auto id = [&](Item& it) {
+            if (isPotion(it.kind) || isScroll(it.kind)) { if (!g_known[it.kind]) { learn(it.kind, "con identificar"); n++; } }
+            else if (isEquip(it.kind) && !it.identified) { it.identified = true; itemsIdentified++; n++; }
+        };
+        for (auto& it : inv_) id(it);
+        for (int s = 0; s < NumSlots; s++) if (player_.worn[s]) id(player_.equip[s]);
+        what = std::to_string(n) + " objetos identificados";
+        break;
+    }
+    case ItemScrollUncurse: {   // quitar maldición: lo puesto y la mochila; lo que restaba deja de restar (provisional)
+        unsigned n = 0;
+        auto un = [&](Item& it) {
+            if (!it.cursed) return;
+            it.cursed = false; it.identified = true; n++; uncursed++;
+            if (it.attrVal < 0) { it.attrVal = 0; it.attr = 0; }
+        };
+        for (auto& it : inv_) un(it);
+        for (int s = 0; s < NumSlots; s++) if (player_.worn[s]) un(player_.equip[s]);
+        player_.updateStats();
+        what = n ? std::to_string(n) + " maldiciones quitadas" : "nada maldito";
+        break;
+    }
     case ItemScrollRecharge:   // recargar: +4 cargas a la varita en la mano (provisional)
         if (player_.charges >= 0 && player_.weapon && player_.weapon->name != "wand-broken") {
             player_.charges += 4; what = "varita con " + std::to_string(player_.charges) + " cargas";
@@ -382,11 +490,16 @@ void Game::stepItems(float f, const Pad& pad, bool autoPick) {
         for (int i = 0; i < (int)inv_.size(); i++)
             if (isEquip(inv_[i].kind)) {
                 int sl = equipSlotOf(inv_[i].kind);
+                if (inv_[i].identified && inv_[i].cursed) continue;   // lo maldito que ya conoce, no
                 if (!player_.worn[sl] || (sl == SlotRing1 && !player_.worn[SlotRing2])) { wear(i); break; }
             }
     // piloto: bebe una poción de curar con poca vida
-    if (autoPick && player_.hp > 0 && player_.hp < player_.maxHp * 35 / 100)
-        for (int i = 0; i < (int)inv_.size(); i++) if (inv_[i].kind == ItemPotionHeal) { useSlot(i); break; }
+    if (autoPick && player_.hp > 0 && player_.hp < player_.maxHp * 35 / 100) {
+        int pick = -1;
+        for (int i = 0; i < (int)inv_.size() && pick < 0; i++) if (inv_[i].kind == ItemPotionHeal && g_known[ItemPotionHeal]) pick = i;
+        for (int i = 0; i < (int)inv_.size() && pick < 0; i++) if (isPotion(inv_[i].kind) && !g_known[inv_[i].kind]) pick = i;
+        if (pick >= 0) useSlot(pick);
+    }
 }
 
 // Mochila: triángulo abre y cierra. Con ella abierta, la cruceta elige (arriba la fila del equipo puesto, debajo las 8
@@ -430,8 +543,8 @@ void Game::drawItemIcon(const Item& it, sf::Vector2f c, bool big) {
         drawSub(window, a.get("gfx/items/items-armor.png"), sf::IntRect(col * 20, row * 20, 20, 20), c);
         return;
     }
-    if (isScroll(it.kind)) {   // scrolls.png: 12 colores (3 por fila, grande y pequeño); color fijo por tipo (provisional)
-        int k = it.kind - ItemScrollReveal;
+    if (isScroll(it.kind)) {   // scrolls.png: 12 colores (3 por fila, grande y pequeño); el de esta partida
+        int k = g_look[it.kind] % 12;
         drawSub(window, a.get("gfx/items/scrolls.png"), sf::IntRect(((k % 3) * 2 + (big ? 0 : 1)) * 20, (k / 3) * 20, 20, 20), c);
         return;
     }
@@ -444,7 +557,10 @@ void Game::drawItemIcon(const Item& it, sf::Vector2f c, bool big) {
         }
         break;
     default:
-        drawSub(window, a.get("gfx/items/potions.png"), sf::IntRect((potionCol(it.kind) + (big ? 0 : 1)) * 20, 0, 20, 20), c);
+        if (isPotion(it.kind)) {   // potions.png: el aspecto de esta partida (filas 0–1 y 6–7, 4 por fila)
+            int l = g_look[it.kind] % 16, row = l < 8 ? l / 4 : 6 + (l - 8) / 4;
+            drawSub(window, a.get("gfx/items/potions.png"), sf::IntRect(((l % 4) * 2 + (big ? 0 : 1)) * 20, row * 20, 20, 20), c);
+        }
     }
 }
 
