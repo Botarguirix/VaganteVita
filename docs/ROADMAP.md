@@ -1,10 +1,28 @@
 # Roadmap de VaganteVita
 
-Actualizado: 17-12-2026. Bitácora de avances: [AVANCES](AVANCES.md). Fuentes: [VIABILIDAD](VIABILIDAD.md), [MAPA_CODIGO](MAPA_CODIGO.md), [ARRANQUE](ARRANQUE.md), [VERIFICADO](VERIFICADO.md).
+Actualizado: 18-12-2026. Bitácora de avances: [AVANCES](AVANCES.md). Fuentes: [VIABILIDAD](VIABILIDAD.md), [MAPA_CODIGO](MAPA_CODIGO.md), [ARRANQUE](ARRANQUE.md), [VERIFICADO](VERIFICADO.md).
 Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · ⬜ sin empezar.
 
-**Cómo está:** la capa de plataforma está casi cerrada y el prototipo se juega a 60 fps. La reconstrucción del juego original
-(fases 2 a 5) **aún no ha empezado**: el prototipo es código propio con valores provisionales, sirve para probar la plataforma y medir.
+**Cómo está:** la capa de plataforma está cerrada y el motor propio (hito 3) ya tiene combate, monstruos, jefes del acto
+1, todas las armas, cinco clases, objetos, mochila, tienda, equipo y pergaminos, a 60 fps en la .48. Casi todos los
+valores son provisionales hasta compararlos con el PC (hito 4).
+
+## Hitos
+| Hito | Qué es | Estado |
+|---|---|---|
+| 1 | Valores del original (PDB y cifras sueltas) | ✅ |
+| 2 | `ResourceManager`: acto 1 entero en 2,74 s, caché DXT5, 0 cortes de audio | ✅ |
+| 3 | Motor propio sobre tus datos: combate, monstruos, jefes, armas, clases, objetos, equipo | 🟡 casi |
+| 4 | **Primer piso jugable y fiel**: lo provisional comparado con el PC y corregido | ⬜ |
+| 5 | **Acto 1 completo**: trampas de `rooms.json`, santuarios, agua, tendero, jefe al final del acto | ⬜ |
+| 6 | Menús y partida: título y `MainMenu` originales, `Config`/`Input`, `PlayerMenu`, guardado | ⬜ |
+| 7 | Actos 2–4, ramas y sus jefes; afinidades | ⬜ |
+| 8 | Rendimiento: bajar relojes y afinar con el juego al 100 % | ⬜ |
+| 9 | Publicación: LiveArea, repositorio sin datos del juego, decisión sobre qué se reparte | ⬜ |
+
+Dentro del hito 3 (pasos de [MOTOR](MOTOR.md)): ✅ 1 combate · ✅ 2 monstruos por tabla · ✅ 3 colores y monstruos nuevos ·
+✅ 4 lista de entidades · ✅ 5 jefes del acto 1 · ✅ 6 armas y clases · ✅ 7 objetos, mochila y tienda · ✅ 8 equipo y
+pergaminos · ⬜ 9 efectos de cada varita y maná · ⬜ 10 el tendero que se enfada, maldiciones e identificar.
 
 ## Fase 0 — Viabilidad y mapa del código ✅
 - ✅ Informe de viabilidad (14-12).
@@ -81,8 +99,11 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
 ## Fase 5 — Contenido 🟡
 - 🟡 (111–129) **Objetos, mochila y tienda**, provisionales: cofres en los sitios de `rooms.json`, oro de monstruos y
   cofres, pociones (curar, vitalidad, fuerza) y armas; mochila de 8 casillas (triángulo); tienda con tendero y tres
-  pedestales con precio en la entrada del piso de antes del jefe. Falta: armaduras, anillos, amuletos y pergaminos
-  (`Inventory::EquipmentSlots`), identificar pociones, el tendero enfadado al robarle o golpearle, `PlayerMenu`.
+  pedestales con precio en la entrada del piso de antes del jefe.
+- 🟡 (130–134) **Equipo y pergaminos**: 7 ranuras (`Inventory::EquipmentSlots`: casco, amuleto, armadura, guantes, dos
+  anillos, botas), 96 piezas de `items-armor.png` con defensa y atributos (`ItemAttribute`), defensa que reduce el daño;
+  8 pergaminos (revelar, encantar, teletransporte, caos, salto; recargar, quitar maldición e identificar aún sin efecto).
+  Falta: identificar pociones y pergaminos, objetos malditos, el tendero enfadado al robarle o golpearle, `PlayerMenu`.
 - Santuarios, afinidades.
 - Jefes del resto de actos (🟡 los del acto 1, provisionales, 098–102), resto de actos, guardado.
 
@@ -105,10 +126,11 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho pero sin verificar, o a medias · �
   `jefe-*.cfg`: el jefe 1 (rey goblin), 2 (dragón) o 3 (gusano) en el piso 1, y el piloto va a por él.
   `clase-*.cfg`: clase 0–4. `arma-*.cfg`: arma inicial por nombre, o `ciclo` (la siguiente cada 4 s).
   `tienda-*.cfg`: tienda y cofre junto al jugador en el piso 1 y 150 de oro; con el piloto, compra, abre la mochila,
-  equipa y bebe.
-  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x TIENDA=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
+  equipa y bebe. `equipo-*.cfg`: una pieza de cada ranura y pergaminos en la mochila; el piloto se los pone y los lee.
+  Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x TIENDA=1 EQUIPO=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Comparar en el PC lo provisional de [MOTOR](MOTOR.md): duración del golpe y empuje, goblin, monstruos nuevos y jefes.
-2. Fase 5: equipo (casco, pecho, guantes, botas, anillos, amuleto) y pergaminos; el tendero que se enfada.
-3. Efectos de las varitas y maná; el daño cuerpo a cuerpo de la clase (STR·0,5 + DEX·0,25 + 1) sobre el del arma.
+1. Cerrar el hito 3: efectos de cada varita y maná; el tendero que se enfada; identificar y maldiciones.
+2. Hito 4: comparar en el PC lo provisional de [MOTOR](MOTOR.md) (golpe, empuje, monstruos, jefes, armas, precios,
+   botín, defensa) y corregirlo.
+3. Hito 5: trampas de `rooms.json` (dardos, rocas, muros que se rompen), santuarios y agua.

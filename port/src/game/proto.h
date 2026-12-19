@@ -94,6 +94,37 @@ const ClassDef& classDef(int c);
 // 6 disparo de vara
 enum ShotKind { ShotDragonFire, ShotAcid, ShotArrow, ShotMagic, ShotFire, ShotIce, ShotRod };
 
+// Objetos (Item::ItemType del PDB): oro, pociones, pergaminos, armas de attacks.json y equipo. El equipo y los
+// pergaminos usan el valor de ItemType tal cual (casco 123 + n, n = 0–15, igual que su sitio en items-armor.png).
+enum ItemKind {
+    ItemGold = 0, ItemPotionHeal = 6, ItemPotionStrUp = 13, ItemPotionVitUp = 17,
+    ItemScrollReveal = 34, ItemScrollEnchant, ItemScrollTeleport, ItemScrollChaos, ItemScrollRecharge, ItemScrollUncurse,
+    ItemScrollIdentify, ItemScrollJump,                                            // 34–41
+    ItemWeapon = 43,
+    ItemAmulet = 107, ItemHelmet = 123, ItemRing = 139, ItemShirt = 155, ItemBoots = 171, ItemGloves = 187, ItemEquipEnd = 203
+};
+// Inventory::EquipmentSlots del PDB
+enum EquipSlot { SlotHead, SlotNeck, SlotChest, SlotHands, SlotRing1, SlotRing2, SlotFeet, NumSlots };
+// ItemAttribute::AttributeType del PDB: los secundarios STR 84 … LUK 90 (atributos de la clase) y DEFENSE 91
+const int AttrStr = 84, AttrLuk = 90, AttrDefense = 91;
+struct Item {
+    int kind = ItemGold, count = 1;            // oro: count = monedas
+    const game::WeaponDef* weapon = nullptr;   // ItemWeapon
+    int plus = 0;                              // encantamiento: arma +daño, equipo +defensa
+    int def = 0;                               // equipo: defensa (ATTRIBUTE_DEFENSE)
+    int attr = 0, attrVal = 0;                 // equipo: un atributo secundario (AttrStr…AttrLuk) y cuánto suma
+    Body b;
+    float t = 0;
+    int price = 0;                             // > 0: en un pedestal de la tienda
+    bool gone = false;
+};
+inline bool isEquip(int k) { return k >= ItemAmulet && k < ItemEquipEnd; }
+inline bool isScroll(int k) { return k >= ItemScrollReveal && k <= ItemScrollJump; }
+int equipSlotOf(int kind);                     // ranura natural (los anillos, SlotRing1)
+std::string itemName(const Item& it);
+struct Chest { sf::Vector2f pos; int type = 0; bool open = false; float t = 0; };
+const int InvSlots = 8;                        // casillas de la mochila (provisional)
+
 class Player : public Actor {
 public:
     Player() { team = TeamPlayer; hp = maxHp = 100; }
@@ -109,7 +140,13 @@ public:
     bool justJumped = false, justLanded = false, justSwung = false;
     int cls = 0;
     int str = 0, dex = 0, vit = 0, spd = 0, sta = 0, intel = 0, luk = 0;   // atributos (las pociones los suben)
-    void updateStats();                        // vida máxima y daño de la clase a partir de los atributos
+    Item equip[NumSlots];                      // equipo puesto (Inventory::EquipmentSlots)
+    bool worn[NumSlots] = {};
+    int bonus[7] = {};                         // lo que suma el equipo a STR…LUK
+    int defense = 0;                           // suma de la defensa del equipo (+ encantamientos)
+    int weaponPlus = 0;                        // encantamiento del arma en la mano
+    int stat(int attr) const;                  // atributo con el equipo (AttrStr…AttrLuk)
+    void updateStats();                        // vida máxima, daño y defensa a partir de atributos y equipo
     const game::WeaponDef* weapon = nullptr;
     float castT = -1;                          // varitas y varas: lanzando un hechizo (frames)
     bool released = false;                     // arco: ya se soltó la flecha de este tensado
@@ -175,20 +212,6 @@ private:
     sf::Vector2f lastPos_, goal_;
 };
 
-// Objetos (Item::ItemType del PDB). De momento: oro, pociones (curar, vitalidad, fuerza) y las armas de attacks.json.
-enum ItemKind { ItemGold = 0, ItemPotionHeal = 6, ItemPotionStrUp = 13, ItemPotionVitUp = 17, ItemWeapon = 43 };
-struct Item {
-    int kind = ItemGold, count = 1;            // oro: count = monedas
-    const game::WeaponDef* weapon = nullptr;   // ItemWeapon
-    Body b;
-    float t = 0;
-    int price = 0;                             // > 0: en un pedestal de la tienda
-    bool gone = false;
-};
-const char* itemName(const Item& it);
-struct Chest { sf::Vector2f pos; int type = 0; bool open = false; float t = 0; };
-const int InvSlots = 8;                        // casillas de la mochila (provisional)
-
 class Game {
 public:
     bool init(bool autoplay);
@@ -221,10 +244,13 @@ public:
     unsigned playerShots = 0, playerShotHits = 0, weaponSwaps = 0;
     // objetos, inventario y tienda
     int testShop = 0;                     // tienda-*.cfg: tienda junto al jugador en el piso 1 (y 150 de oro)
+    int testEquip = 0;                    // equipo-*.cfg: una pieza de cada ranura y pergaminos en la mochila; el piloto los usa
+    unsigned scrollsRead = 0, dmgRaw = 0, dmgTaken = 0;   // daño recibido antes y después de la defensa
     int gold = 0;
     unsigned goldPicked = 0, itemsPicked = 0, chestsOpened = 0, chestsPlaced = 0, potionsDrunk = 0, itemsBought = 0,
              itemsEquipped = 0, itemsDropped = 0, shopsPlaced = 0, buyNoGold = 0, goldDropped = 0;
-    unsigned invCount() const { return (unsigned)inv_.size(); }                     // jefe-*.cfg: 1 rey goblin, 2 dragón, 3 gusano en el piso 1, junto al jugador
+    unsigned invCount() const { return (unsigned)inv_.size(); }
+    int playerDefense() const { return player_.defense; }                     // jefe-*.cfg: 1 rey goblin, 2 dragón, 3 gusano en el piso 1, junto al jugador
     unsigned bossesMet = 0, bossesKilled = 0, bossActions = 0, bossHits = 0, shotsFired = 0, shotHits = 0, summons = 0;
     int bossHpLeft = -1;
     float bossFightS = 0;
@@ -272,7 +298,11 @@ private:
     void randomItem(Item& it, int tier);
     void openChest(Chest& c);
     bool give(const Item& it);            // a la mochila; false si está llena
-    void useSlot(int i);                  // beber o equipar
+    void useSlot(int i);                  // beber, leer o equipar
+    void wear(int i);                     // ponerse el equipo de la casilla i
+    void takeOff(int slot);               // quitarse el de una ranura (a la mochila)
+    void readScroll(int i);
+    bool revealed_ = false;               // pergamino de revelar: cofres, objetos y tienda en el minimapa
     void dropSlot(int i);
     void stepItems(float f, const Pad& pad, bool autoPick);
     bool stepInventory();                 // true mientras la mochila está abierta (el jugador no se mueve)
@@ -280,8 +310,8 @@ private:
     void drawItemIcon(const Item& it, sf::Vector2f center, bool big);
     void drawInventory();
     void say(const std::string& s) { msg_ = s; msgT_ = 2.5f; }
-    sf::SoundBuffer sGold_, sChest_, sDrink_, sEquip_, sKeeper_;
-    sf::Sound goldS_, chestS_, drinkS_, equipS_, keeperS_;
+    sf::SoundBuffer sGold_, sChest_, sDrink_, sEquip_, sKeeper_, sArmor_, sJewel_;
+    sf::Sound goldS_, chestS_, drinkS_, equipS_, keeperS_, armorS_, jewelS_;
     void drawBoss(const Enemy& e, sf::Color c);
     bool bossAlive() const;
     std::vector<Actor*> actors_;          // jugador, monstruos y proyectiles: se rehace cada frame

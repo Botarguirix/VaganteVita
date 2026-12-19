@@ -66,7 +66,8 @@ static std::vector<std::pair<sf::Texture*, const char*>> assetList() {
                        "gfx/projectiles/ice-bolt.png", "gfx/projectiles/magic-rod.png", "gfx/items/unarmed.png",
                        // objetos, cofres, mochila y tienda (items.cpp)
                        "gfx/items/potions.png", "gfx/gui/gold_coin.png", "gfx/chest.png", "gfx/monster/shopkeeper/idle.png",
-                       "gfx/doodads/shop_pedestals.png", "gfx/doodads/shop_sign.png", "gfx/gui/menu_inventory.png"})
+                       "gfx/doodads/shop_pedestals.png", "gfx/doodads/shop_sign.png", "gfx/gui/menu_inventory.png",
+                       "gfx/items/items-armor.png", "gfx/items/scrolls.png"})
             names.push_back(n);
     }
     for (auto& n : names) v.push_back({&a.named[n], n.c_str()});
@@ -458,7 +459,7 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
             shot.want = true; shot.kind = ShotArrow;
             shot.pos = b.pos + sf::Vector2f(dir * (k->ox + k->projX * 0.5f), k->oy + k->projY);
             shot.vel = sf::Vector2f(dir * (2.f + 4.f * ch), 0);
-            shot.minD = weapon->projMin; shot.maxD = weapon->projMax; shot.kb = weapon->projKnock;
+            shot.minD = weapon->projMin + weaponPlus; shot.maxD = weapon->projMax + weaponPlus; shot.kb = weapon->projKnock;
             justSwung = true;
         } else { atk.stop(); cancels++; }
     }
@@ -471,7 +472,7 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
             shot.kind = (weapon->type & game::W_ROD) ? ShotRod : (weapon->wandFlags & 2) ? ShotFire : (weapon->wandFlags & 4) ? ShotIce : ShotMagic;
             shot.pos = b.pos + sf::Vector2f(dir * 10, -10);
             shot.vel = sf::Vector2f(dir * 3.f, 0);
-            shot.minD = 2 + intel / 3; shot.maxD = 4 + intel / 3; shot.kb = 0.5f;   // provisional: daño del hechizo por INT
+            shot.minD = 2 + stat(AttrStr + 5) / 3 + weaponPlus; shot.maxD = 4 + stat(AttrStr + 5) / 3 + weaponPlus; shot.kb = 0.5f;   // provisional: daño del hechizo por INT
         }
         if (castT >= 32) castT = -1;
     }
@@ -513,12 +514,26 @@ void Player::setClass(int c) {
     cls = (c % NumClasses + NumClasses) % NumClasses;
     const ClassDef& d = kClasses[cls];
     str = d.str; dex = d.dex; vit = d.vit; spd = d.spd; sta = d.sta; intel = d.intel; luk = d.luk;
+    for (bool& w : worn) w = false;
+    weaponPlus = 0;
     updateStats(); hp = maxHp;
     setWeapon(game::gameData().weapon(d.weapon));
 }
+int Player::stat(int a) const {
+    int base[7] = {str, dex, vit, spd, sta, intel, luk};
+    return a >= AttrStr && a <= AttrLuk ? base[a - AttrStr] + bonus[a - AttrStr] : 0;
+}
 void Player::updateStats() {
-    maxHp = vit * 10 + 50;                                         // Player::updateStats
-    meleeDamage = (int)(str * 0.5f + dex * 0.25f + 1);             // pendiente: cómo se suma al daño del arma
+    for (int& b : bonus) b = 0;
+    defense = 0;
+    for (int s = 0; s < NumSlots; s++) {
+        if (!worn[s]) continue;
+        defense += equip[s].def + equip[s].plus;
+        if (equip[s].attr >= AttrStr && equip[s].attr <= AttrLuk) bonus[equip[s].attr - AttrStr] += equip[s].attrVal;
+    }
+    maxHp = stat(AttrStr + 2) * 10 + 50;                                        // Player::updateStats (VIT)
+    meleeDamage = (int)(stat(AttrStr) * 0.5f + stat(AttrStr + 1) * 0.25f + 1);  // pendiente: cómo se suma al daño del arma
+    atkBonus = weaponPlus;                                                      // encantamiento: + daño de cada forma
     hp = std::min(hp, maxHp);
 }
 void Player::setWeapon(const game::WeaponDef* w) { weapon = w; atk.stop(); attackT = -1; castT = -1; }
@@ -1034,6 +1049,10 @@ unsigned Game::enemiesAlive() const {
 
 void Game::hurtPlayer(int dmg, float fromX) {
     if (player_.hurtT > 0 || state_ != Playing) return;
+    // defensa del equipo (provisional): daño × 10 / (10 + defensa), al menos 1
+    dmgRaw += dmg;
+    if (player_.defense > 0) dmg = std::max(1, (dmg * 10 + 5) / (10 + player_.defense));
+    dmgTaken += dmg;
     player_.hp -= dmg; player_.hurtT = 60; hitsTaken++;
     player_.b.vel = sf::Vector2f(player_.b.pos.x < fromX ? -2.f : 2.f, -2.f);
     hurt_.play();
@@ -1725,7 +1744,8 @@ bool Game::init(bool ap) {
                                         "sfx/enemy/act1/worm_scream.wav", "sfx/enemy/act1/worm_acid_spit.wav",
                                         "sfx/enemy/act1/worm_acid_hit.wav", "sfx/enemy/act1/worm_death.wav",
                                         "sfx/player/gold_get1.wav", "sfx/player/open_chest1.wav", "sfx/player/drink_potion1.wav",
-                                        "sfx/menu/equip_weapon1.wav", "sfx/enemy/misc/shopkeeper_alert.wav"});
+                                        "sfx/menu/equip_weapon1.wav", "sfx/enemy/misc/shopkeeper_alert.wav",
+                                        "sfx/menu/equip_armor1.wav", "sfx/menu/equip_jewelry1.wav"});
     startRoomsLoad();
     g_floorMaker.start();
     g_floorMaker.request(seed_, 1);   // el primer piso se hace mientras se ve el título
@@ -1762,7 +1782,8 @@ bool Game::bindResources() {
         {&Game::sWDeath_, &Game::wDeath_, "sfx/enemy/act1/worm_death.wav"},
         {&Game::sGold_, &Game::goldS_, "sfx/player/gold_get1.wav"}, {&Game::sChest_, &Game::chestS_, "sfx/player/open_chest1.wav"},
         {&Game::sDrink_, &Game::drinkS_, "sfx/player/drink_potion1.wav"}, {&Game::sEquip_, &Game::equipS_, "sfx/menu/equip_weapon1.wav"},
-        {&Game::sKeeper_, &Game::keeperS_, "sfx/enemy/misc/shopkeeper_alert.wav"}};
+        {&Game::sKeeper_, &Game::keeperS_, "sfx/enemy/misc/shopkeeper_alert.wav"},
+        {&Game::sArmor_, &Game::armorS_, "sfx/menu/equip_armor1.wav"}, {&Game::sJewel_, &Game::jewelS_, "sfx/menu/equip_jewelry1.wav"}};
     bool late = res::idle();
     bool all = assets().bind(late);
     for (auto& k : kSnd) {
@@ -1817,7 +1838,7 @@ void Game::newFloor() {
     else if (floor_ % 3 == 0) spawnBoss((EnemyKind)(FirstBoss + (floor_ / 3 - 1) % 3), level_.exit());
     spawnLoot();
     prepareVariants();
-    floorT_ = 0; lootT_ = 0; shopTestT_ = 0; shopStage_ = 0; invOpen_ = false;
+    floorT_ = 0; lootT_ = 0; shopTestT_ = 0; revealed_ = false; shopStage_ = 0; invOpen_ = false;
     uint64_t t1 = logNowUs();
     bot.plan(level_, level_.spawn(), level_.exit());
     if (showMinimap) buildMinimap();
@@ -1968,16 +1989,16 @@ void Game::frame(float dt) {
                 size_t k = shopStage_ == 0 ? 0 : at.size() - 1;
                 if (k < at.size()) { player_.b.pos = at[k]; player_.b.vel = sf::Vector2f(0, 0); }
                 std::string near;
-                for (auto& it : items_) { char b[64]; snprintf(b, sizeof b, " %s(%.0f,%.0f)", itemName(it), it.b.pos.x, it.b.pos.y); near += b; }
+                for (auto& it : items_) { char b[64]; snprintf(b, sizeof b, " %s(%.0f,%.0f)", itemName(it).c_str(), it.b.pos.x, it.b.pos.y); near += b; }
                 LOGI("[tienda] prueba %d: al %s, jugador x %.0f y %.0f, oro %d | objetos:%s", shopStage_, shopStage_ == 0 ? "cofre" : "pedestal",
                      player_.b.pos.x, player_.b.pos.y, gold, near.c_str());
                 shopStage_++;
             } else if (shopStage_ == 4 && shopTestT_ >= 11) { invOpen_ = true; shopStage_++; LOGI("[tienda] prueba: mochila abierta, %u objetos", (unsigned)inv_.size()); }
             else if (shopStage_ == 5 && shopTestT_ >= 13) {
-                for (int i = 0; i < (int)inv_.size(); i++) if (inv_[i].kind == ItemWeapon) { invSel_ = i; useSlot(i); break; }
+                for (int i = 0; i < (int)inv_.size(); i++) if (inv_[i].kind == ItemWeapon) { invSel_ = NumSlots + i; useSlot(i); break; }
                 shopStage_++;
             } else if (shopStage_ == 6 && shopTestT_ >= 15) {
-                for (int i = 0; i < (int)inv_.size(); i++) if (inv_[i].kind == ItemPotionVitUp || inv_[i].kind == ItemPotionStrUp) { invSel_ = i; useSlot(i); break; }
+                for (int i = 0; i < (int)inv_.size(); i++) if (inv_[i].kind == ItemPotionVitUp || inv_[i].kind == ItemPotionStrUp) { invSel_ = NumSlots + i; useSlot(i); break; }
                 shopStage_++;
             } else if (shopStage_ == 7 && shopTestT_ >= 17) {
                 invOpen_ = false; shopStage_++;
@@ -1987,6 +2008,35 @@ void Game::frame(float dt) {
                     int tx = (int)floorf((player_.b.pos.x + dx) / TILE), ty = (int)floorf((player_.b.pos.y - 1) / TILE);
                     if (level_.standable(tx, ty)) { dropGold(sf::Vector2f(player_.b.pos.x + dx, player_.b.pos.y), 7); break; }
                 }
+            }
+        }
+        // equipo-*.cfg con el piloto: una pieza de cada ranura y pergaminos a la mochila; se los pone uno a uno con la
+        // mochila abierta, lee los pergaminos y sigue jugando (para verlo y medir la defensa)
+        if (testEquip && autoplay && !manual && floor_ == 1 && shopStage_ < 20) {
+            shopTestT_ += dt; pad = Pad(); bot.stuckFloor = 0;
+            static const int kSeq[] = {ItemHelmet + 3, ItemShirt + 5, ItemGloves + 2, ItemBoots + 6, ItemRing + 1, ItemRing + 9,
+                                       ItemAmulet + 4, ItemScrollEnchant};
+            if (shopStage_ == 0 && shopTestT_ >= 2) {
+                for (int k : kSeq) {
+                    Item it; it.kind = k;
+                    if (isEquip(k)) {
+                        int s = equipSlotOf(k);
+                        it.def = s == SlotChest ? 3 : (s == SlotNeck || s == SlotRing1) ? 0 : 1;
+                        if (!it.def) { it.attr = k == ItemRing + 1 ? AttrStr : k == ItemRing + 9 ? AttrStr + 5 : AttrStr + 2; it.attrVal = 1; }
+                    }
+                    give(it);
+                }
+                invOpen_ = true; invSel_ = NumSlots; shopStage_ = 1;
+                LOGI("[equipo] prueba: %u objetos en la mochila, defensa %d, vida %d/%d", (unsigned)inv_.size(), player_.defense, player_.hp, player_.maxHp);
+            } else if (shopStage_ >= 1 && shopStage_ <= 8 && shopTestT_ >= 2 + 1.2f * shopStage_) {
+                invSel_ = NumSlots; useSlot(0); shopStage_++;   // ponerse la primera (y al final leer el de encantar)
+            } else if (shopStage_ == 9 && shopTestT_ >= 14) {
+                invOpen_ = false;
+                for (int k : {ItemScrollReveal, ItemScrollJump, ItemScrollChaos, ItemScrollTeleport}) { Item it; it.kind = k; give(it); }
+                shopStage_ = 10;
+            } else if (shopStage_ >= 10 && shopStage_ <= 13 && shopTestT_ >= 15 + 2.f * (shopStage_ - 10)) {
+                useSlot(0); shopStage_++;
+                if (shopStage_ == 14) { shopStage_ = 20; LOGI("[equipo] prueba: hecha, defensa %d", player_.defense); }
             }
         }
         if (stepInventory()) pad = Pad();   // mochila abierta: el jugador se queda quieto
@@ -2109,6 +2159,14 @@ void Game::frame(float dt) {
             sf::RectangleShape dot(sf::Vector2f(2, 2));
             dot.setFillColor(sf::Color(90, 220, 255));
             dot.setPosition(mx + floorf(level_.exit().x / TILE) - 0.5f, my + floorf((level_.exit().y - 1) / TILE) - 0.5f); window.draw(dot);
+            if (revealed_) {   // pergamino de revelar: cofres cerrados (oro), objetos (blanco) y tienda (verde)
+                auto mark = [&](sf::Vector2f p, sf::Color c) {
+                    dot.setFillColor(c); dot.setPosition(mx + floorf(p.x / TILE) - 0.5f, my + floorf((p.y - 1) / TILE) - 0.5f); window.draw(dot);
+                };
+                for (auto& c : chests_) if (!c.open) mark(c.pos, sf::Color(250, 200, 60));
+                for (auto& it : items_) if (it.price == 0) mark(it.b.pos, sf::Color(240, 240, 240));
+                if (shopOn_) mark(keeper_, sf::Color(90, 230, 90));
+            }
             if (((int)(floorT_ * 4)) % 2 == 0) {
                 dot.setFillColor(sf::Color(255, 255, 120));
                 dot.setPosition(mx + floorf(player_.b.pos.x / TILE) - 0.5f, my + floorf((player_.b.pos.y - 1) / TILE) - 0.5f); window.draw(dot);
@@ -2118,7 +2176,8 @@ void Game::frame(float dt) {
         snprintf(buf, sizeof buf, "%d/%d   Piso %u   Bajas %u   Enemigos %u%s", std::max(0, player_.hp), player_.maxHp, floor_, kills, enemiesAlive(), autoplay ? "   [piloto]" : "");
         text_.setString(buf); text_.setFillColor(sf::Color(230, 210, 160)); text_.setOrigin(0, 0); text_.setPosition(66, 4);
         window.draw(text_);
-        snprintf(buf, sizeof buf, "%s - %s", classDef(player_.cls).name, player_.weapon ? player_.weapon->name.c_str() : "-");
+        snprintf(buf, sizeof buf, "%s - %s%s   Def %d", classDef(player_.cls).name, player_.weapon ? player_.weapon->name.c_str() : "-",
+                 player_.weaponPlus ? (" +" + std::to_string(player_.weaponPlus)).c_str() : "", player_.defense);
         text_.setString(buf); text_.setPosition(6, 16); window.draw(text_);
         drawInventory();
         if (state_ == Dead) {

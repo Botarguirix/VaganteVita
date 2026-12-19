@@ -250,3 +250,12 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Oro de monstruos**, VISTO (registro 124): 20 soltado, 16 recogido por el piloto.
 - **Cruceta arriba/abajo**, VISTO (129): abajo ya compra; antes la cruceta los tenía invertidos.
 - **No verificado:** círculo (tirar) con el mando; pociones de fuerza en el daño; ningún valor comparado con el PC.
+
+## Builds 130–134: equipo y pergaminos (18-12-2026, .48)
+- **Equipo puesto**, VISTO (registro y capturas 130): las siete ranuras con su icono; defensa 6; FUE, INT y VIT suben con
+  anillos y amuleto (vida máxima 110); marcador «sword +1 · Def 6».
+- **Defensa**, VISTO (registro 130): 5 de daño recibido en vez de 9.
+- **Pergaminos**, VISTO (registro 130; captura con los cofres en el minimapa): encantar, revelar, salto, caos y
+  teletransporte.
+- **Botín y tienda con equipo y pergaminos**, VISTO (registro 131 y 134); el piloto se pone lo que recoge (134).
+- **No verificado:** quitarse el equipo con X desde el mando; comparar con el PC.

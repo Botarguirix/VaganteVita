@@ -8,6 +8,7 @@
 #   Con ACTO=1 en el entorno: sube acto-<etiqueta>.cfg (a los 5 s carga todo lo del acto 1 y lo mide).
 #   Con JEFE=<1 rey goblin, 2 dragón, 3 gusano> en el entorno: sube jefe-<etiqueta>.cfg (el jefe sale en el piso 1).
 #   Con CLASE=<0-4> / ARMA=<nombre> en el entorno: suben clase-<etiqueta>.cfg / arma-<etiqueta>.cfg.
+#   Con EQUIPO=1: sube equipo-<etiqueta>.cfg (una pieza de cada ranura y pergaminos; el piloto se los pone y los lee).
 #   Con TIENDA=1: sube tienda-<etiqueta>.cfg (tienda y cofre junto al jugador en el piso 1, 150 de oro; el piloto compra).
 #   Con CAJAS=1 en el entorno: sube cajas-<etiqueta>.cfg (dibuja las formas de golpe y las cajas de los cuerpos).
 #   Con SUBIDA=<ms> en el entorno: sube subida-<etiqueta>.cfg (presupuesto de subida a la GPU por frame; 1 por defecto).
@@ -35,6 +36,9 @@ if [ -n "${CLASE:-}" ]; then
 fi
 if [ -n "${ARMA:-}" ]; then
   printf '%s' "$ARMA" > /tmp/vg_arma; $A fs upload --yes /tmp/vg_arma "$D/arma-$TAG.cfg" >/dev/null
+fi
+if [ -n "${EQUIPO:-}" ]; then
+  printf '1' > /tmp/vg_equipo; $A fs upload --yes /tmp/vg_equipo "$D/equipo-$TAG.cfg" >/dev/null
 fi
 if [ -n "${TIENDA:-}" ]; then
   printf '1' > /tmp/vg_tienda; $A fs upload --yes /tmp/vg_tienda "$D/tienda-$TAG.cfg" >/dev/null
@@ -77,6 +81,7 @@ sleep 3
 [ -n "${SEMILLA:-}" ] && $A fs move "$D/semilla-$TAG.cfg" "$D/usado-semilla-$TAG.cfg" >/dev/null 2>&1
 [ -n "${RECORRIDO:-}" ] && $A fs move "$D/recorrido-$TAG.cfg" "$D/usado-recorrido-$TAG.cfg" >/dev/null 2>&1
 [ -n "${CAJAS:-}" ] && $A fs move "$D/cajas-$TAG.cfg" "$D/usado-cajas-$TAG.cfg" >/dev/null 2>&1
+[ -n "${EQUIPO:-}" ] && $A fs move "$D/equipo-$TAG.cfg" "$D/usado-equipo-$TAG.cfg" >/dev/null 2>&1
 [ -n "${TIENDA:-}" ] && $A fs move "$D/tienda-$TAG.cfg" "$D/usado-tienda-$TAG.cfg" >/dev/null 2>&1
 [ -n "${CLASE:-}" ] && $A fs move "$D/clase-$TAG.cfg" "$D/usado-clase-$TAG.cfg" >/dev/null 2>&1
 [ -n "${ARMA:-}" ] && $A fs move "$D/arma-$TAG.cfg" "$D/usado-arma-$TAG.cfg" >/dev/null 2>&1

@@ -205,6 +205,7 @@ int main() {
                 game.testBoss = atoi(buf) >= 1 && atoi(buf) <= 3 ? atoi(buf) : 1;
                 LOGI("jefe de prueba %d en el piso 1 por %s", game.testBoss, de.d_name);
             }
+            else if (!strncmp(de.d_name, "equipo-", 7)) { game.testEquip = 1; LOGI("equipo de prueba en el piso 1 por %s", de.d_name); }
             else if (!strncmp(de.d_name, "tienda-", 7)) { game.testShop = 1; LOGI("tienda de prueba en el piso 1 por %s", de.d_name); }
             else if (!strncmp(de.d_name, "cajas-", 6)) { game.showHitboxes = true; LOGI("formas de golpe visibles por %s", de.d_name); }
             else if (!strncmp(de.d_name, "acto-", 5)) { resTest = actTest = true; LOGI("prueba de acto completo activada por %s", de.d_name); }
@@ -377,6 +378,8 @@ int main() {
             LOGI("objetos: oro %d (soltado %u, recogido %u), a la mochila %u (lleva %u), cofres abiertos %u de %u, pociones %u, compras %u (sin oro %u), equipadas %u, tiradas %u, tiendas %u",
                  game.gold, game.goldDropped, game.goldPicked, game.itemsPicked, game.invCount(), game.chestsOpened, game.chestsPlaced,
                  game.potionsDrunk, game.itemsBought, game.buyNoGold, game.itemsEquipped, game.itemsDropped, game.shopsPlaced);
+            LOGI("equipo: defensa %d | daño recibido %u (sin defensa %u), pergaminos leídos %u",
+                 game.playerDefense(), game.dmgTaken, game.dmgRaw, game.scrollsRead);
             if (game.bossesMet)
                 LOGI("jefes: vistos %u, muertos %u, vida del actual %d, acciones %u, aciertos al jugador %u, proyectiles %u (aciertos %u), invocados %u, combate %.0f s",
                      game.bossesMet, game.bossesKilled, game.bossHpLeft, game.bossActions, game.bossHits, game.shotsFired,

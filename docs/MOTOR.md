@@ -108,3 +108,17 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
      lo baraja); mochila de 8; recoger y comprar con abajo, el oro solo tocándolo; triángulo abre la mochila (X usa,
      círculo tira); la mochila no para el juego.
    - **Pendiente:** el resto de objetos, que el tendero se enfade, y comparar todo lo anterior en el PC.
+8. 🟡 (builds 130–134) **Equipo y pergaminos** (`items.cpp`).
+   - **Del original:** ranuras `Inventory::EquipmentSlots` (cabeza, cuello, pecho, manos, anillo 1 y 2, pies); tipos
+     `Item::ItemType` (amuleto 107, casco 123, anillo 139, armadura 155, botas 171, guantes 187, cada uno + 0–15;
+     pergaminos 34–41); atributos `ItemAttribute::AttributeType` (STR 84 … LUK 90, DEFENSE 91). Sprites:
+     `items/items-armor.png` (20 px, grande y pequeño, 8 por fila, dos filas por tipo: cascos, amuletos, anillos,
+     armaduras, botas, guantes) y `items/scrolls.png` (12 colores); sonidos `equip_armor1` y `equip_jewelry1`.
+   - **Provisional (mío):** casco, guantes y botas dan 1–2 de defensa, la armadura 2–4; anillos y amuletos +1 a un
+     atributo (y a veces la pieza de defensa también); daño recibido × 10 / (10 + defensa), al menos 1; encantar: +1 al
+     daño del arma (también flechas y hechizos) o +1 de defensa a una pieza; teletransporte a un suelo al azar; salto,
+     impulso de 7 hacia arriba; revelar marca cofres, objetos y tienda en el minimapa; caos, otro al azar; color fijo de
+     cada pergamino; botín: pociones 35 %, pergaminos 25 %, equipo 25 %, armas 15 %; precios: equipo 30 + 10 por punto,
+     pergamino 30. El piloto se pone lo que le quepa en una ranura libre.
+   - **Pendiente:** recargar (no hay cargas en las varitas), quitar maldición e identificar (no hay objetos malditos ni sin
+     identificar); comparar todo en el PC.

@@ -4,6 +4,21 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Equipo y pergaminos (builds 130–134)
+- **Equipo:** 7 ranuras del PDB (casco, amuleto, armadura, guantes, dos anillos, botas) y 96 piezas con su sprite de
+  `items-armor.png`. Dan defensa o un atributo (FUE, DES, VIT, INT…), que cambian la vida, el daño y los hechizos. La
+  defensa reduce el daño recibido (provisional). Se pone con X en la mochila; con X sobre la fila de arriba, se quita.
+- **Pergaminos:** revelar (cofres, objetos y tienda en el minimapa), encantar (arma +1 o pieza +1), teletransporte, caos
+  y salto. Recargar, quitar maldición e identificar todavía no tienen sobre qué actuar.
+- **Mochila:** fila de equipo encima de las 8 casillas; línea de defensa, vida y atributos. Marcador: «arma +N · Def N».
+- **Botín y tienda:** ahora también equipo y pergaminos.
+- **Medido en la .48** (60 fps, frame máximo 20,4 ms):
+  - 130 `EQUIPO=1`: siete piezas puestas, defensa 6, FUE 4, INT 4, vida máxima 110; encantar → «sword +1»; revelar,
+    salto, caos y teletransporte; con defensa 6, 5 de daño recibido en vez de 9;
+  - 131 `TIENDA=1`: el cofre da guantes; la tienda vende botas y un pergamino de encantar;
+  - 134 misma semilla: mismo botín, y el piloto se pone los guantes al cogerlos.
+- **Roadmap:** ahora con una tabla de hitos (1–9).
+
 ## 18-12-2026 — Objetos, mochila y tienda (builds 111–129)
 - **Cofres:** salen de los sitios «Chest» de las salas de `rooms.json` (hasta 4 por piso, provisional); se abren con
   abajo y dan oro y, a veces, una poción o un arma.
