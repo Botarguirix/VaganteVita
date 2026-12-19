@@ -34,7 +34,7 @@ Leyenda: ⬜ por mirar · ✅ comparado y corregido · ➖ coincide.
 | A3 | Carrera: velocidad y frenado | ≥ 1,8 px/frame medido (límite inferior; cámara con retraso); frenado sin medir | grabación andando de pared a pared |
 | A4 | Caída máxima | 6 px/frame (mío, sin medir) | caída larga |
 | A5 | Escaleras: velocidad | 0,8 px/frame | subir una escalera entera |
-| A6 | Golpe de espada: duración | ~31 frames | 5 golpes al aire |
+| A6 | Golpe de espada: duración | ✅ coincide: medido ~34 frames (±2) contra ~31 de `attacks.json`; estocada: preparación ~6, pausa ~12, hoja fuera ~15; punta ~32 px del cuerpo | 2.º vídeo del PC, 5 golpes al aire |
 | A7 | Golpe: daño contra una rata/limo | 2–5 (+ encantamiento) | cuántos golpes mata a cada uno |
 | A8 | Empuje al golpear | 2,2 × `knockback` (mío) | golpear a un limo |
 | A9 | Invulnerable tras recibir un golpe | 60 frames | parpadeo tras un golpe |

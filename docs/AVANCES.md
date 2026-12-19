@@ -4,6 +4,12 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 19-12-2026 — Hito 4: golpe de espada medido (coincide)
+- En el 2.º vídeo, los 5 golpes del Caballero son estocadas idénticas: ~6 frames de preparación, ~12 de pausa y ~15 con la
+  hoja fuera; en total ~34 frames (±2, vídeo a 30 fps). El port, que lee el guion de `attacks.json`, da ~31: coincide.
+- Esto también descarta que el original vaya «1,5 veces más rápido» en todo: solo cambia la física del salto.
+- Sin cambios en el código. El empuje (A8) y el daño (A7) necesitan golpear a un monstruo: no salen en el vídeo.
+
 ## 18-12-2026 — Hito 4: primeras medidas del original aplicadas (build 145)
 - 2.º vídeo del usuario (sala ancha, cámara casi fija; sigue siendo 30 fps). Salto largo ~28 frames y ~34 px, corto ~18 frames
   y ~24 px, carrera ≥ 1,8 px/frame. Antes: 44 frames de salto y 1,5 de carrera.
