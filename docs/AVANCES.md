@@ -4,6 +4,14 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Hito 4: primer intento de medir el original en el PC
+- Conseguí arrancar el Vagante de Steam desde la consola, empezar una partida con el Caballero y entrar al piso 1, y grabar
+  y manejar el juego con scripts (teclas por scancode, ratón, ffmpeg). Detalles en [COMPARAR](COMPARAR.md).
+- **Todavía sin medidas fiables:** el seguimiento de la altura del salto por colores falló (cámara en movimiento, sala
+  oscura). Una estimación a ojo del salto corto da ~49 px de juego, frente a mis 38; sin confirmar, no se ha tocado nada.
+- **Incidente:** un clic mal dado en Opciones → Controles cambió el jugador 1 a mando y el teclado dejó de entrar; se
+  corrigió a mano en `input.ini`. Su `savedata.sav` no cambió.
+
 ## 18-12-2026 — Hito 4 empieza: lista de comparación con el PC
 - `data.vra` ya no tiene más tablas por usar (salas, ataques y paletas están leídas); lo provisional solo se puede
   corregir mirando el juego original en marcha.

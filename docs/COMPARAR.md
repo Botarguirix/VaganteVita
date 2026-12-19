@@ -9,6 +9,19 @@ punto. Yo saco los fotogramas y cuento: frames de un golpe, píxeles de un salto
 sueltas valen para lo que no se mueve (precios, nombres, textos de la mochila). Ni las grabaciones ni las capturas van
 al repositorio: se quedan en `work/`.
 
+## Cómo se maneja el original desde la consola (probado, 18-12-2026)
+- **Lanzar:** `vagante.exe` desde su carpeta; ventana de 1280×720 y 60 fps (el contador sale arriba a la derecha).
+- **Controles de teclado** (`config/input.ini`, por defecto): flechas mover, S saltar, D golpe cuerpo a cuerpo, F arco, A
+  hechizo, W cambiar/cancelar, Espacio menú del jugador, E interactuar, Esc pausa. **Cuidado:** si en Opciones →
+  Controles se elige «XInput Controller» para el jugador 1, `tryToUseJoystick` pasa a `true` y el teclado deja de
+  entrar; se arregla con el juego cerrado, poniéndolo en `false` en `[Controller 0]`.
+- **Empezar:** título → «New Game» (un clic) → en el campamento, Espacio abre el panel de clase y otro Espacio lo cierra
+  → andar hasta la cueva y mantener la flecha arriba ante el aviso.
+- **Medir:** grabar el área de juego con ffmpeg (`gdigrab` a 60 fps, ~56 reales) y sacar los fotogramas con sus tiempos.
+  La cámara sigue al jugador y las salas son oscuras, así que la altura del salto no sale bien siguiendo colores: hace
+  falta una sala iluminada o medir por tiempo en el aire.
+- **Zoom de pantalla:** `viewZoom=1.5454545` en `config.ini`: un píxel de juego son ~1,55 de pantalla.
+
 Leyenda: ⬜ por mirar · ✅ comparado y corregido · ➖ coincide.
 
 ## A. Piso 1 (el hito)
