@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace proto {
 namespace {
@@ -74,8 +75,10 @@ std::string itemName(const Item& it) {
     case ItemPotionVitUp: return "pocion de vitalidad";
     case ItemWeapon:
         if (!it.weapon) return "arma";
-        if (!it.plus) return it.weapon->name;
-        snprintf(b, sizeof b, "%s +%d", it.weapon->name.c_str(), it.plus); return b;
+        if (it.plus) snprintf(b, sizeof b, "%s +%d", it.weapon->name.c_str(), it.plus);
+        else snprintf(b, sizeof b, "%s", it.weapon->name.c_str());
+        if (it.charges >= 0) snprintf(b + strlen(b), sizeof b - strlen(b), " (%d)", it.charges);   // cargas de la varita
+        return b;
     }
     if (isScroll(it.kind)) return std::string("pergamino de ") + kScroll[it.kind - ItemScrollReveal];
     if (isEquip(it.kind)) {
@@ -109,7 +112,11 @@ void Game::randomItem(Item& it, int tier) {
     it = Item();
     int r = between(lootRng_, 0, 99);
     if (tier > 0) r = between(lootRng_, 0, 1) ? 99 : 70;
-    if (r >= 85 && !ws.empty()) { it.kind = ItemWeapon; it.weapon = ws[rnd(lootRng_) % ws.size()]; }
+    if (r >= 85 && !ws.empty()) {
+        it.kind = ItemWeapon; it.weapon = ws[rnd(lootRng_) % ws.size()];
+        if ((it.weapon->type & game::W_WAND) && !(it.weapon->type & game::W_ROD))
+            it.charges = it.weapon->name == "wand-broken" ? 0 : between(lootRng_, 3, 6);   // provisional
+    }
     else if (r >= 60) randomEquip(it, lootRng_);
     else if (r >= 35) it.kind = ItemScrollReveal + (int)(rnd(lootRng_) % 8);
     else { int p = between(lootRng_, 0, 99); it.kind = p < 60 ? ItemPotionHeal : p < 80 ? ItemPotionVitUp : ItemPotionStrUp; }
@@ -158,7 +165,7 @@ void Game::placeShop(sf::Vector2f at) {
 
 // Cofres de rooms.json y tienda del piso. Llamado por newFloor después de los monstruos.
 void Game::spawnLoot() {
-    items_.clear(); chests_.clear(); pedestals_.clear(); shopOn_ = false; testChest_ = -1;
+    items_.clear(); chests_.clear(); pedestals_.clear(); shopOn_ = false; testChest_ = -1; keeperAngry_ = false; stealT_ = -1;
     lootRng_ = (seed_ ^ (floor_ * 2654435761u)) | 1;
     // Cofres: de los sitios de las salas elegidas, hasta 4 al azar (provisional)
     std::vector<Level::Spot> spots = level_.chestSpots();
@@ -185,7 +192,7 @@ void Game::spawnLoot() {
                 fabsf(keeper_.x - feet.x) >= 20) {
                 Chest c; c.pos = feet; c.type = 1; chests_.push_back(c); testChest_ = (int)chests_.size() - 1; break;
             }
-        gold = std::max(gold, 150);
+        gold = testSteal ? 0 : std::max(gold, 150);   // robo-*.cfg: sin oro, para robar
     } else if (floor_ % 3 == 2 && !level_.shopSpots().empty()) placeShop(level_.shopSpots()[0]);
     else if (floor_ % 3 == 2) {
         std::vector<sf::Vector2i> cells = level_.floorCells();
@@ -230,11 +237,12 @@ void Game::useSlot(int i) {
     case ItemPotionStrUp: player_.str++; player_.updateStats(); break;
     case ItemWeapon: {
         const game::WeaponDef* old = player_.weapon;
-        int oldPlus = player_.weaponPlus;
+        int oldPlus = player_.weaponPlus, oldCharges = player_.charges;
         player_.setWeapon(it.weapon); player_.weaponPlus = it.plus; player_.updateStats(); equipS_.play(); itemsEquipped++;
+        if (it.charges >= 0) player_.charges = it.charges;
         LOGI("objeto: equipada %s (deja %s en la mochila)", itemName(it).c_str(), old ? old->name.c_str() : "-");
         say("Equipada: " + itemName(it));
-        if (old && old->name != "unarmed") { it.weapon = old; it.plus = oldPlus; } else inv_.erase(inv_.begin() + i);
+        if (old && old->name != "unarmed") { it.weapon = old; it.plus = oldPlus; it.charges = oldCharges; } else inv_.erase(inv_.begin() + i);
         return;
     }
     default:
@@ -307,6 +315,11 @@ void Game::readScroll(int i) {
         what = "teletransporte"; break;
     }
     case ItemScrollJump: player_.b.vel.y = -7.f; player_.b.onGround = false; what = "un salto enorme"; break;
+    case ItemScrollRecharge:   // recargar: +4 cargas a la varita en la mano (provisional)
+        if (player_.charges >= 0 && player_.weapon && player_.weapon->name != "wand-broken") {
+            player_.charges += 4; what = "varita con " + std::to_string(player_.charges) + " cargas";
+        } else what = "no hay varita que recargar";
+        break;
     default: what = "no pasa nada"; break;
     }
     drinkS_.play();
@@ -326,6 +339,7 @@ void Game::stepItems(float f, const Pad& pad, bool autoPick) {
     bool downEdge = pad.down && !prevDown_;
     prevDown_ = pad.down;
     msgT_ -= f / 60.f;
+    if (stealT_ > 0) stealT_ -= f / 60.f;
     for (auto& it : items_) {
         if (it.gone) continue;
         it.t += f;
@@ -339,7 +353,14 @@ void Game::stepItems(float f, const Pad& pad, bool autoPick) {
         if (!(downEdge || autoPick)) continue;
         if (it.price > 0) {
             if (gold < it.price) {
-                if (downEdge) { say("No tienes oro suficiente"); buyNoGold++; }
+                // sin oro: la primera vez avisa; abajo otra vez antes de 3 s, se lo lleva y el tendero se enfada
+                if (downEdge && stealT_ > 0) {
+                    if (give(it)) {
+                        it.gone = true; downEdge = false; itemsStolen++; stealT_ = -1;
+                        LOGI("tienda: robado %s (valía %d de oro)", itemName(it).c_str(), it.price);
+                        angerKeeper("robo");
+                    }
+                } else if (downEdge) { say("No tienes oro suficiente (abajo otra vez: robar)"); buyNoGold++; stealT_ = 3; }
                 continue;
             }
             if ((int)inv_.size() >= InvSlots) { say("Mochila llena"); continue; }
@@ -432,7 +453,7 @@ void Game::drawItems() {
     const sf::Texture& chest = a.get("gfx/chest.png");
     for (auto& c : chests_)   // chest.png: celdas de 16 px, columna 0 cerrado y 1 abierto, fila = tipo
         drawSub(window, chest, sf::IntRect(c.open ? 16 : 0, (c.type % 3) * 16, 16, 16), c.pos - sf::Vector2f(0, 7));
-    if (shopOn_) {
+    if (shopOn_ && !keeperAngry_) {
         const sf::Texture& keeper = a.get("gfx/monster/shopkeeper/idle.png");
         bool faceLeft = player_.b.pos.x < keeper_.x;
         drawSub(window, keeper, sf::IntRect(((int)(floorT_ * 6) % 4) * 16, 0, 16, 16), keeper_ - sf::Vector2f(0, 7), 1, faceLeft);

@@ -259,3 +259,11 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
   teletransporte.
 - **Botín y tienda con equipo y pergaminos**, VISTO (registro 131 y 134); el piloto se pone lo que recoge (134).
 - **No verificado:** quitarse el equipo con X desde el mando; comparar con el PC.
+
+## Builds 135–142: varitas, maná y tendero (18-12-2026, .48)
+- **Cada varita y vara**, VISTO (registro 138): fuego, hielo, rayo (con una cadena), veneno, curar (+16), cavar (6
+  teselas; túnel en la captura), salto (96 px), caos, rota (nada), vara mágica, espaciadora y de onda.
+- **Cargas y maná**, VISTO (registro 138 y 142): sin cargas, el pergamino de recargar deja 4, sin maná, barra azul.
+- **Tendero**, VISTO (registro y captura 140): robo con abajo dos veces, se enfada, persigue y dispara (9 perdigones).
+- **No verificado:** golpear al tendero tranquilo; matarlo y su oro; los estados de quemado y veneno haciendo daño (en las
+  pruebas, el golpe ya mataba a la rata); comparar con el PC.

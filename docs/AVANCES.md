@@ -4,6 +4,23 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Varitas, maná y el tendero (builds 135–142)
+- **Varitas** (`magic.cpp`): cada una con su efecto. Fuego quema, hielo congela, rayo salta a otro monstruo, veneno,
+  curar, cavar (rompe roca), salto (atraviesa paredes) y caos (otra al azar). La rota no hace nada. Las varitas tienen
+  cargas (4 al empezar, 3–6 si salen de un cofre) y el pergamino de recargar les suma 4.
+- **Maná:** barra azul debajo de la vida, 10 + 5·INT; las varas gastan 5 por hechizo y se recupera 2 por segundo. Sin
+  maná o sin cargas, suena `not_enough_mana` y sale un aviso. El mago empieza ahora con la vara mágica.
+- **Tendero:** sin oro, abajo en un pedestal avisa; abajo otra vez antes de 3 s, robas. Robarle, golpearle o dispararle
+  lo enfada: se vuelve un monstruo que persigue, dispara tres perdigones y suelta 50 de oro; lo que queda pasa a ser
+  gratis.
+- **Arreglado por el camino:** los hechizos pasaban por encima de las ratas (caja más alta); el mago se quedaba sin
+  cargas a los 4 hechizos.
+- **Medido en la .48** (60 fps, frame máximo 19,9 ms):
+  - 138 `MAGIA=1`: las 12 varitas y varas, rayo en cadena, hielo, 6 teselas cavadas, salto de 96 px por el túnel,
+    sin cargas, recargar y sin maná;
+  - 139–140 `ROBO=1`: robo de una poción, el tendero se enfada, persigue y dispara;
+  - 142 mago en partida normal: 41 hechizos, 18 aciertos, sin maná 47 veces y vuelta a lanzar.
+
 ## 18-12-2026 — Equipo y pergaminos (builds 130–134)
 - **Equipo:** 7 ranuras del PDB (casco, amuleto, armadura, guantes, dos anillos, botas) y 96 piezas con su sprite de
   `items-armor.png`. Dan defensa o un atributo (FUE, DES, VIT, INT…), que cambian la vida, el daño y los hechizos. La

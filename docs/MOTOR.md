@@ -120,5 +120,19 @@ Todo lo que sea interpretación propia lleva la marca **«provisional»** hasta 
      impulso de 7 hacia arriba; revelar marca cofres, objetos y tienda en el minimapa; caos, otro al azar; color fijo de
      cada pergamino; botín: pociones 35 %, pergaminos 25 %, equipo 25 %, armas 15 %; precios: equipo 30 + 10 por punto,
      pergamino 30. El piloto se pone lo que le quepa en una ranura libre.
-   - **Pendiente:** recargar (no hay cargas en las varitas), quitar maldición e identificar (no hay objetos malditos ni sin
-     identificar); comparar todo en el PC.
+   - **Pendiente:** quitar maldición e identificar (no hay objetos malditos ni sin identificar); comparar todo en el PC.
+9. 🟡 (builds 135–142) **Varitas, maná y tendero** (`magic.cpp`).
+   - **Del original:** nombres y tipos de `attacks.json` (wand-fire, -ice, -lightning, -poison, -heal, -dig, -blink,
+     -chaos, -broken; rod-magic, -spacer, -wave); campos del PDB `Weapon::wandCharges`, `wandBreakChance`, mana del
+     jugador (`spellManaCostReduction`), `ShopKeeper::angry`, `wasJustHurtAngry`, `goldDropMin/Max`. Sprites de
+     `projectiles/` (fireball, ice-bolt, poison_spore, magic-missile, spacer-rod, wave-rod, dart), `fx/lightning-ball`,
+     `fx/healball`, `monster/shopkeeper/*` y el sonido `not_enough_mana`.
+   - **Provisional (mío):** daño base + INT/3 + encantamiento (fuego 3–5, hielo 2–3, rayo 3–6, veneno 1–2, vara 2–4);
+     quemado 3 s (1 cada 0,5 s), veneno 5 s (1 cada 0,75 s), congelado 2 s (jefes 0,7 s); el rayo salta a otro
+     monstruo a menos de 80 px; curar 10 + 2·INT; cavar rompe 6 teselas (no el borde); salto hasta 96 px al sitio libre
+     más lejano; caos, otra al azar. Cargas: 4 al empezar, 3–6 en el botín; recargar +4. Maná 10 + 5·INT, vara 5 por
+     hechizo, +2 por segundo. La caja del hechizo va de los pies a la cabeza (si no, no da a las ratas). El mago empieza
+     con la vara mágica. Tendero: 60 de vida, 1,6 de velocidad, tres perdigones de 3–6 cada 1,5 s a menos de 150 px,
+     contacto 3–6, 50 de oro; se enfada al robarle (abajo dos veces sin oro) o al golpearle o dispararle.
+   - **Pendiente:** si la varita se rompe al vaciarse (`wandBreakChance`), los orbes de maná (`ManaOrb`) y comparar todo
+     en el PC.

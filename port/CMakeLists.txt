@@ -19,7 +19,7 @@ add_compile_options(-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -ffast-math -Wal
 add_link_options(-Wl,--gc-sections)
 
 add_executable(vagante src/main.cpp src/vra.cpp src/log.cpp src/audio.cpp src/gfx.cpp src/ini.cpp
-  src/resources.cpp src/dxt.cpp src/sf/Graphics.cpp src/sf/Text.cpp src/sf/Audio.cpp src/sf/Window.cpp src/game/proto.cpp src/game/combat.cpp src/game/palette.cpp src/game/items.cpp src/stb_vorbis_impl.c)
+  src/resources.cpp src/dxt.cpp src/sf/Graphics.cpp src/sf/Text.cpp src/sf/Audio.cpp src/sf/Window.cpp src/game/proto.cpp src/game/combat.cpp src/game/palette.cpp src/game/items.cpp src/game/magic.cpp src/stb_vorbis_impl.c)
 # vitaGL con el compilador de shaders bajo demanda (tools/vitagl/compilar.sh: parche y script); si no está, la del sistema.
 set(VGL_LOCAL ${CMAKE_SOURCE_DIR}/../work/vitagl/libvitaGL.a)
 if(EXISTS ${VGL_LOCAL})

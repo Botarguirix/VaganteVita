@@ -33,7 +33,8 @@ public:
     bool spikes(int tx, int ty) const;
     bool ladder(int tx, int ty) const;
     bool node(int tx, int ty) const { return standable(tx, ty) || ladder(tx, ty); }
-    bool standable(int tx, int ty) const;   // libre en (x,y) (el jugador mide 14 px < 1 tesela), suelo debajo, sin pinchos
+    bool standable(int tx, int ty) const;
+    bool dig(int tx, int ty);               // varita de cavar: quita una tesela de roca (no el borde del piso)   // libre en (x,y) (el jugador mide 14 px < 1 tesela), suelo debajo, sin pinchos
     void drawLayers(sf::RenderTarget& t, const sf::FloatRect& view, int from, int to) const;
     void drawSpikes(sf::RenderTarget& t, const sf::FloatRect& view) const;
     void drawWater(sf::RenderTarget& t, const sf::FloatRect& view, float time) const;
@@ -92,7 +93,8 @@ const ClassDef& classDef(int c);
 
 // Proyectiles: 0 fuego del dragón, 1 ácido del gusano, 2 flecha, 3 proyectil mágico, 4 bola de fuego, 5 rayo de hielo,
 // 6 disparo de vara
-enum ShotKind { ShotDragonFire, ShotAcid, ShotArrow, ShotMagic, ShotFire, ShotIce, ShotRod };
+enum ShotKind { ShotDragonFire, ShotAcid, ShotArrow, ShotMagic, ShotFire, ShotIce, ShotRod, ShotElec, ShotPoison, ShotDig,
+                ShotSpacer, ShotWave, ShotPellet };
 
 // Objetos (Item::ItemType del PDB): oro, pociones, pergaminos, armas de attacks.json y equipo. El equipo y los
 // pergaminos usan el valor de ItemType tal cual (casco 123 + n, n = 0–15, igual que su sitio en items-armor.png).
@@ -116,6 +118,7 @@ struct Item {
     Body b;
     float t = 0;
     int price = 0;                             // > 0: en un pedestal de la tienda
+    int charges = -1;                          // varitas: cargas que le quedan (-1: no es varita)
     bool gone = false;
 };
 inline bool isEquip(int k) { return k >= ItemAmulet && k < ItemEquipEnd; }
@@ -149,6 +152,9 @@ public:
     void updateStats();                        // vida máxima, daño y defensa a partir de atributos y equipo
     const game::WeaponDef* weapon = nullptr;
     float castT = -1;                          // varitas y varas: lanzando un hechizo (frames)
+    float mp = 0; int maxMp = 0;               // maná (las varas lo gastan; se recupera solo)
+    int charges = -1;                          // cargas de la varita en la mano (-1: no es varita)
+    bool castNow = false, fizzle = false, noMana = false;   // avisos para Game (soltar el hechizo, sin cargas, sin maná)
     bool released = false;                     // arco: ya se soltó la flecha de este tensado
     unsigned draws = 0, cancels = 0, casts = 0;  // registro: tensados, soltados sin fuerza, hechizos
     struct ShotReq { bool want = false; int kind = 0; sf::Vector2f pos, vel; int minD = 1, maxD = 1; float kb = 0; } shot;
@@ -157,7 +163,7 @@ public:
 };
 
 // Monstruos: un tipo por clase del original (Entity::EntityType), con su ficha en una tabla (kMonsters, proto.cpp).
-enum EnemyKind { Rat, Slime, Bat, Goblin, Lurker, DiveBomber, Mimic, GoblinKing, Dragon, Worm, NumKinds };
+enum EnemyKind { Rat, Slime, Bat, Goblin, Lurker, DiveBomber, Mimic, ShopKeeper, GoblinKing, Dragon, Worm, NumKinds };
 const int FirstBoss = GoblinKing;   // los jefes no salen al repartir los monstruos (peso 0)
 struct MonsterDef {
     const char* name;
@@ -182,6 +188,7 @@ struct Enemy : Actor {
     float t2 = 0;             // jefes: disparos hechos en la acción en curso
     sf::Vector2f aim;         // jefes: punto al que va o al que apunta
     std::vector<sf::Vector2f> trail;   // gusano: posiciones de la cabeza, para el cuerpo
+    float burnT = 0, frozenT = 0, poisonT = 0, dotT = 0;   // estados de las varitas (fuego, hielo, veneno)
 };
 
 // Proyectil (bola de fuego del dragón, ácido del gusano): también un Actor, en la misma lista.
@@ -190,6 +197,7 @@ struct Shot : Actor {
     int kind = 0;             // ShotKind
     int minDmg = 1, maxDmg = 1;
     float life = 0, anim = 0, kb = 0;
+    int left = 0;             // varita de cavar: teselas que aún puede romper
     bool gone = false;
 };
 
@@ -246,6 +254,12 @@ public:
     int testShop = 0;                     // tienda-*.cfg: tienda junto al jugador en el piso 1 (y 150 de oro)
     int testEquip = 0;                    // equipo-*.cfg: una pieza de cada ranura y pergaminos en la mochila; el piloto los usa
     unsigned scrollsRead = 0, dmgRaw = 0, dmgTaken = 0;   // daño recibido antes y después de la defensa
+    // varitas, maná y tendero
+    int testMagic = 0;                    // magia-*.cfg: cada varita y vara por turno contra ratas, en el piso 1
+    int testSteal = 0;                    // robo-*.cfg: tienda sin oro; el piloto roba y el tendero se enfada
+    unsigned spellUses[12] = {}, noCharges = 0, noManaTries = 0, tilesDug = 0, statusTicks = 0, statusHits = 0, chains = 0,
+             keeperAngered = 0, keeperKilled = 0, itemsStolen = 0, keeperShots = 0;
+    static const char* spellName(int fx);
     int gold = 0;
     unsigned goldPicked = 0, itemsPicked = 0, chestsOpened = 0, chestsPlaced = 0, potionsDrunk = 0, itemsBought = 0,
              itemsEquipped = 0, itemsDropped = 0, shopsPlaced = 0, buyNoGold = 0, goldDropped = 0;
@@ -302,6 +316,18 @@ private:
     void wear(int i);                     // ponerse el equipo de la casilla i
     void takeOff(int slot);               // quitarse el de una ranura (a la mochila)
     void readScroll(int i);
+    void castSpell();                     // efecto de la varita o vara en la mano (magic.cpp)
+    void blink(float dir);
+    void shotEffect(Shot& s, Enemy& e, int dmg);   // fuego, hielo, veneno y rayo al tocar
+    bool stepStatus(Enemy& e, float f);   // quemado, congelado, envenenado; true: congelado (no actúa)
+    void stepKeeper(Enemy& e, sf::Vector2f d, float f);
+    void angerKeeper(const char* why);
+    bool keeperAngry_ = false;
+    float stealT_ = -1, healFxT_ = 0;     // stealT_: aviso de robo en curso (segundos); healFxT_: luz de la varita de curar
+    int magicStage_ = 0;
+    float magicT_ = 0;
+    sf::SoundBuffer sNoMana_;
+    sf::Sound noManaS_;
     bool revealed_ = false;               // pergamino de revelar: cofres, objetos y tienda en el minimapa
     void dropSlot(int i);
     void stepItems(float f, const Pad& pad, bool autoPick);

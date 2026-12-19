@@ -205,6 +205,8 @@ int main() {
                 game.testBoss = atoi(buf) >= 1 && atoi(buf) <= 3 ? atoi(buf) : 1;
                 LOGI("jefe de prueba %d en el piso 1 por %s", game.testBoss, de.d_name);
             }
+            else if (!strncmp(de.d_name, "magia-", 6)) { game.testMagic = 1; LOGI("varitas de prueba en el piso 1 por %s", de.d_name); }
+            else if (!strncmp(de.d_name, "robo-", 5)) { game.testSteal = 1; game.testShop = 1; LOGI("robo de prueba en el piso 1 por %s", de.d_name); }
             else if (!strncmp(de.d_name, "equipo-", 7)) { game.testEquip = 1; LOGI("equipo de prueba en el piso 1 por %s", de.d_name); }
             else if (!strncmp(de.d_name, "tienda-", 7)) { game.testShop = 1; LOGI("tienda de prueba en el piso 1 por %s", de.d_name); }
             else if (!strncmp(de.d_name, "cajas-", 6)) { game.showHitboxes = true; LOGI("formas de golpe visibles por %s", de.d_name); }
@@ -380,6 +382,13 @@ int main() {
                  game.potionsDrunk, game.itemsBought, game.buyNoGold, game.itemsEquipped, game.itemsDropped, game.shopsPlaced);
             LOGI("equipo: defensa %d | daño recibido %u (sin defensa %u), pergaminos leídos %u",
                  game.playerDefense(), game.dmgTaken, game.dmgRaw, game.scrollsRead);
+            {
+                std::string sp;
+                for (int k = 0; k < 12; k++) if (game.spellUses[k]) { sp += " "; sp += proto::Game::spellName(k); sp += " " + std::to_string(game.spellUses[k]); }
+                LOGI("magia: hechizos%s | sin cargas %u, sin maná %u, teselas cavadas %u, estados puestos %u (daño por estado %u), cadenas %u",
+                     sp.empty() ? " ninguno" : sp.c_str(), game.noCharges, game.noManaTries, game.tilesDug, game.statusHits, game.statusTicks, game.chains);
+                LOGI("tendero: enfadado %u, muerto %u, robos %u, disparos %u", game.keeperAngered, game.keeperKilled, game.itemsStolen, game.keeperShots);
+            }
             if (game.bossesMet)
                 LOGI("jefes: vistos %u, muertos %u, vida del actual %d, acciones %u, aciertos al jugador %u, proyectiles %u (aciertos %u), invocados %u, combate %.0f s",
                      game.bossesMet, game.bossesKilled, game.bossHpLeft, game.bossActions, game.bossHits, game.shotsFired,
