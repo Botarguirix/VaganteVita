@@ -7,7 +7,7 @@ Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP
 ## 18-12-2026 — Hito 4 empieza: lista de comparación con el PC
 - `data.vra` ya no tiene más tablas por usar (salas, ataques y paletas están leídas); lo provisional solo se puede
   corregir mirando el juego original en marcha.
-- [COMPARAR](COMPARAR.md): 51 puntos (piso 1 primero: salto, carrera, golpe, empuje, cada monstruo, botín; después
+- [COMPARAR](COMPARAR.md): 45 puntos (piso 1 primero: salto, carrera, golpe, empuje, cada monstruo, botín; después
   tienda, jefes, clases, magia, equipo e identificar), cada uno con el valor actual y cómo medirlo con una grabación a
   60 fps del PC (ffmpeg disponible para sacar los fotogramas).
 
