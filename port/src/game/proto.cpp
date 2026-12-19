@@ -936,7 +936,9 @@ static Enemy makeEnemy(EnemyKind k, sf::Vector2f p) {
     const MonsterDef& md = kMonsters[k];
     Enemy e; e.kind = k; e.b.pos = p;
     e.hp = e.maxHp = md.hp; e.b.hw = md.hw; e.b.hh = md.hh; e.minDmg = md.minDmg; e.maxDmg = md.maxDmg;
-    e.atkBonus = k == Goblin ? 1 : 0;   // goblin: 1 + el daño del guion (0–1), provisional
+    // Goblin del piso 1, MEDIDO en el original (hito 4, 19-12-2026): 7 golpes al Caballero sin armadura hicieron 5–9
+    // (5, 6, 6, 7, 8, 9, 5). Con el guion (0–1) queda 5 + 0..1 + 0..3 = 5–9. Antes 1–2.
+    e.atkBonus = k == Goblin ? 5 : 0; e.atkRand = k == Goblin ? 3 : 0;
     return e;
 }
 
@@ -1219,6 +1221,7 @@ void Game::resolveStrikes() {
                 if (!game::polyHitsBox(mPolys_[k], t->b.box())) continue;
                 const game::HitShape* h = mShapes_[k];
                 int dmg = a->atkBonus + h->dmgMin + (int)(rnd(dmgRng_) % (unsigned)(h->dmgMax - h->dmgMin + 1));
+                if (a->atkRand > 0) dmg += (int)(rnd(dmgRng_) % (unsigned)(a->atkRand + 1));
                 a->struck.push_back(t);
                 if (a->team == TeamMonster && t->what == 0 && player_.hurtT <= 0) {
                     monsterHits++; monsterDmgMin = std::min(monsterDmgMin, (unsigned)dmg); monsterDmgMax = std::max(monsterDmgMax, (unsigned)dmg);

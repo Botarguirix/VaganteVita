@@ -277,3 +277,4 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **No verificado:** las pociones de magia, inteligencia, destreza, suerte, debilidad y fragilidad bebidas en la consola;
   un maldito que salga del botín en partida normal; comparar con el PC.
 | 18-12-2026 | 145 | Física del jugador medida (salto 5,0/0,36, carrera 1,8): partida normal de 2 min | ✅ 59,9 fps, piloto sigue pasando pisos; no probado a mano |
+| 19-12-2026 | 146 | Daño del goblin medido en el original (5–9): partida normal de 2 min | ✅ 7 aciertos de 6–9, 59,9 fps |

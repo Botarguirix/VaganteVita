@@ -4,6 +4,13 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 19-12-2026 — Hito 4: daño del goblin medido y corregido (build 146)
+- Manejé yo el original en el PC: entré al piso 1, di con un goblin y grabé la pelea. Acerté mal (golpeaba hacia el lado
+  contrario) y morí, pero el goblin me golpeó 7 veces: 5, 6, 6, 7, 8, 9 y 5 (Caballero sin armadura), ~1 cada 1,1 s.
+- Port: el goblin hacía 1–2. Ahora 5 + guion (0–1) + 0..3 = 5–9 (campo nuevo `atkRand`).
+- Vita .48 (build 146): 7 aciertos de goblin con 6–9 de daño, 59,9 fps, el piloto sigue pasando pisos (1 muerte).
+- Sin medir aún: daño del jugador a monstruos, empuje (A8, A10), rata y limo.
+
 ## 19-12-2026 — Hito 4: golpe de espada medido (coincide)
 - En el 2.º vídeo, los 5 golpes del Caballero son estocadas idénticas: ~6 frames de preparación, ~12 de pausa y ~15 con la
   hoja fuera; en total ~34 frames (±2, vídeo a 30 fps). El port, que lee el guion de `attacks.json`, da ~31: coincide.

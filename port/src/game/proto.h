@@ -81,6 +81,7 @@ struct Actor {
     float hurtT = 0;                     // > 0: recién golpeado (invulnerable el jugador; parpadeo)
     game::Attack atk;                    // golpe en curso (attacks.json)
     int atkBonus = 0;                    // se suma al daño de la forma que toca (provisional)
+    int atkRand = 0;                     // y además 0..atkRand al azar
     unsigned struckSerial = 0;           // golpe (Attack::serial) al que pertenece struck
     std::vector<const Actor*> struck;    // a quién ha tocado ya el golpe en curso (un acierto por golpe y objetivo)
 };

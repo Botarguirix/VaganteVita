@@ -47,7 +47,7 @@ Leyenda: ⬜ por mirar · ✅ comparado y corregido · ➖ coincide.
 | A12 | Rata: velocidad, daño (0) | 1,1; no daña | grabación de una rata |
 | A13 | Limo: salto, alcance, daño | salta cada 70 frames a < 160 px; 3–5 | dejarse tocar |
 | A14 | Murciélago: cuándo despierta, vuelo | despierta a 90 px; 0,8 px/frame; 1–6 | grabación |
-| A15 | Goblin: vista, ataque, vida | ve a 150 px; pincha a < 22 px cada 50 frames; vida 10 | pelea grabada |
+| A15 | Goblin: vista, ataque, vida | ✅ daño medido: 5–9 por golpe (antes 1–2, corregido). Ritmo medido ~1,1 s entre aciertos (mío: 50 frames + invulnerabilidad; sin tocar). Vida sin medir | pelea grabada en el PC (19-12-2026) |
 | A16 | Acechador | avisa 10 frames, muerde 24; vida 6, daño 3–6 | pisarlo |
 | A17 | Bombardero | cae a 140 px; radio 26; 4–8 | pasar por debajo |
 | A18 | Mimo | despierta a 30 px; vida 20; 4–8 | abrir un mimo |
