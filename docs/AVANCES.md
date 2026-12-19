@@ -4,6 +4,14 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 19-12-2026 — Hito 4: daño del jugador y del murciélago medidos (build 147)
+- 2.ª sesión manejando el original: dos murciélagos, muertos de un golpe cada uno (golpes de 5 y 7; su vida 5 se confirma).
+  El primero dejó 3 de oro. A mí me hicieron 4, 5, 7, 7 y 7.
+- Port: el daño propio del jugador (`meleeDamage`, Caballero 3) ya se calculaba pero no se sumaba; ahora se suma a las armas
+  de cuerpo a cuerpo (espada de cobre 2–5 → 5–8). Murciélago: 1–6 → 4–9 (lo documentado más 3; provisional, 5 muestras).
+- Vita .48 (build 147): jugador 5–8 (media 6,5), goblin 8–9, 59,9 fps; el piloto llega al piso 11 sin morir.
+- Sin medir: empuje (A8, A10), rata, limo, el resto de monstruos.
+
 ## 19-12-2026 — Hito 4: daño del goblin medido y corregido (build 146)
 - Manejé yo el original en el PC: entré al piso 1, di con un goblin y grabé la pelea. Acerté mal (golpeaba hacia el lado
   contrario) y morí, pero el goblin me golpeó 7 veces: 5, 6, 6, 7, 8, 9 y 5 (Caballero sin armadura), ~1 cada 1,1 s.

@@ -550,7 +550,7 @@ void Player::updateStats() {
         if (equip[s].attr >= AttrStr && equip[s].attr <= AttrLuk) bonus[equip[s].attr - AttrStr] += equip[s].attrVal;
     }
     maxHp = stat(AttrStr + 2) * 10 + 50;                                        // Player::updateStats (VIT)
-    meleeDamage = (int)(stat(AttrStr) * 0.5f + stat(AttrStr + 1) * 0.25f + 1);  // pendiente: cómo se suma al daño del arma
+    meleeDamage = (int)(stat(AttrStr) * 0.5f + stat(AttrStr + 1) * 0.25f + 1);  // se suma al golpe de cuerpo a cuerpo (al golpear)
     atkBonus = weaponPlus;                                                      // encantamiento: + daño de cada forma
     maxMp = 10 + 5 * stat(AttrStr + 5);                                         // maná por INT (provisional)
     hp = std::min(hp, maxHp); mp = std::min(mp, (float)maxMp);
@@ -882,7 +882,7 @@ static FloorMaker g_floorMaker;
 static const MonsterDef kMonsters[NumKinds] = {
     {"rata", 5, 5, 5, 0, 0, 1.1f, nullptr, false, nullptr, 6},          // fauna: no hace daño
     {"limo", 9, 5, 7, 3, 5, 1.2f, nullptr, false, "slime", 6},
-    {"murciélago", 5, 4.5f, 10, 1, 6, 0.8f, nullptr, false, "bat", 4},
+    {"murciélago", 5, 4.5f, 10, 4, 9, 0.8f, nullptr, false, "bat", 4},   // daño MEDIDO 4–7 (5 golpes, 19-12-2026); el 1–6 + 3
     {"goblin", 10, 5, 13, 0, 0, 0.9f, "goblin-stab", true, "goblin", 4},  // solo daña con su ataque
     {"acechador", 6, 6, 6, 3, 6, 0, nullptr, true, "lurker", 2},          // escondido en el suelo; muerde hacia arriba
     {"bombardero", 3, 5, 8, 4, 8, 0, nullptr, true, "divebomber", 2},     // cuelga del techo, cae y explota
@@ -1222,6 +1222,10 @@ void Game::resolveStrikes() {
                 const game::HitShape* h = mShapes_[k];
                 int dmg = a->atkBonus + h->dmgMin + (int)(rnd(dmgRng_) % (unsigned)(h->dmgMax - h->dmgMin + 1));
                 if (a->atkRand > 0) dmg += (int)(rnd(dmgRng_) % (unsigned)(a->atkRand + 1));
+                // Daño cuerpo a cuerpo propio del jugador (STR·0,5 + DEX·0,25 + 1; Caballero 3) sumado al del arma: MEDIDO en
+                // el original (19-12-2026), la espada de cobre (2–5) dio golpes de 5 y 7 → 5–8. Solo armas de cuerpo a cuerpo.
+                if (a->what == 0 && player_.weapon &&
+                    !(player_.weapon->type & (game::W_BOW | game::W_XBOW | game::W_WAND | game::W_ROD))) dmg += player_.meleeDamage;
                 a->struck.push_back(t);
                 if (a->team == TeamMonster && t->what == 0 && player_.hurtT <= 0) {
                     monsterHits++; monsterDmgMin = std::min(monsterDmgMin, (unsigned)dmg); monsterDmgMax = std::max(monsterDmgMax, (unsigned)dmg);

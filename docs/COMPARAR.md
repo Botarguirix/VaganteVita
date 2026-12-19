@@ -35,7 +35,7 @@ Leyenda: ⬜ por mirar · ✅ comparado y corregido · ➖ coincide.
 | A4 | Caída máxima | 6 px/frame (mío, sin medir) | caída larga |
 | A5 | Escaleras: velocidad | 0,8 px/frame | subir una escalera entera |
 | A6 | Golpe de espada: duración | ✅ coincide: medido ~34 frames (±2) contra ~31 de `attacks.json`; estocada: preparación ~6, pausa ~12, hoja fuera ~15; punta ~32 px del cuerpo | 2.º vídeo del PC, 5 golpes al aire |
-| A7 | Golpe: daño contra una rata/limo | 2–5 (+ encantamiento) | cuántos golpes mata a cada uno |
+| A7 | Golpe: daño del jugador | ✅ medido: espada de cobre 2–5 + daño propio del Caballero (3) = 5–8 (golpes de 5 y 7); corregido, antes 2–5 | 2 murciélagos muertos de un golpe (19-12-2026) |
 | A8 | Empuje al golpear | 2,2 × `knockback` (mío) | golpear a un limo |
 | A9 | Invulnerable tras recibir un golpe | 60 frames | parpadeo tras un golpe |
 | A10 | Empuje al recibir un golpe | 2 px/frame de lado, 2 arriba | dejarse golpear por un goblin |
@@ -46,7 +46,7 @@ Leyenda: ⬜ por mirar · ✅ comparado y corregido · ➖ coincide.
 |---|---|---|---|
 | A12 | Rata: velocidad, daño (0) | 1,1; no daña | grabación de una rata |
 | A13 | Limo: salto, alcance, daño | salta cada 70 frames a < 160 px; 3–5 | dejarse tocar |
-| A14 | Murciélago: cuándo despierta, vuelo | despierta a 90 px; 0,8 px/frame; 1–6 | grabación |
+| A14 | Murciélago: cuándo despierta, vuelo | daño ✅ medido 4–7 (5 golpes) → 4–9 en el port; vida 5 confirmada (muere de un golpe de 5); despertar y vuelo sin medir | 2 peleas grabadas (19-12-2026) |
 | A15 | Goblin: vista, ataque, vida | ✅ daño medido: 5–9 por golpe (antes 1–2, corregido). Ritmo medido ~1,1 s entre aciertos (mío: 50 frames + invulnerabilidad; sin tocar). Vida sin medir | pelea grabada en el PC (19-12-2026) |
 | A16 | Acechador | avisa 10 frames, muerde 24; vida 6, daño 3–6 | pisarlo |
 | A17 | Bombardero | cae a 140 px; radio 26; 4–8 | pasar por debajo |
@@ -59,7 +59,7 @@ Leyenda: ⬜ por mirar · ✅ comparado y corregido · ➖ coincide.
 |---|---|---|---|
 | A21 | Tamaño del piso y número de monstruos | 10×8 salas; ~37 monstruos | minimapa entero + contar |
 | A22 | Cofres por piso y qué dan | hasta 4; 5–15 de oro y 50 % un objeto | abrir los de 2–3 pisos |
-| A23 | Oro de los monstruos | 50 % sueltan 1–4 | 10 bajas |
+| A23 | Oro de los monstruos | 50 % sueltan 1–4; un murciélago dio 3 (cabe) | 10 bajas |
 | A24 | Poción de curar | la mitad de la vida | beberla con poca vida |
 | A25 | Mochila: casillas y si para el juego | 8; no para | abrirla delante de un monstruo |
 | A26 | Recoger y comprar: botón | abajo (el oro, tocándolo) | captura de la ayuda en pantalla |
