@@ -276,3 +276,4 @@ Sin verificar: efecto de sonido con X (nadie lo ha pulsado), RenderTexture, text
 - **Maldito**, VISTO (registro y captura 143): puesto, DES baja a 0 y no se puede quitar; tras quitar maldición, sale.
 - **No verificado:** las pociones de magia, inteligencia, destreza, suerte, debilidad y fragilidad bebidas en la consola;
   un maldito que salga del botín en partida normal; comparar con el PC.
+| 18-12-2026 | 145 | Física del jugador medida (salto 5,0/0,36, carrera 1,8): partida normal de 2 min | ✅ 59,9 fps, piloto sigue pasando pisos; no probado a mano |

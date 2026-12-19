@@ -29,10 +29,10 @@ Leyenda: ⬜ por mirar · ✅ comparado y corregido · ➖ coincide.
 ### Jugador
 | # | Qué | Ahora | Cómo medirlo |
 |---|---|---|---|
-| A1 | Salto: altura y duración | impulso 3,5, gravedad 0,16 (sale ~38 px) | grabación de un salto en suelo plano |
-| A2 | Salto variable al soltar | sube como máximo 1 px/frame al soltar (mío) | dos saltos: botón corto y largo |
-| A3 | Carrera: velocidad y frenado | 1,5 px/frame | grabación andando de pared a pared |
-| A4 | Caída máxima | 4 px/frame (mío) | caída larga |
+| A1 | Salto: altura y duración | ✅ medido (provisional ±20 %): impulso 5,0, gravedad 0,36 (largo ~34 px en ~28 frames) | 2.º vídeo del PC, 30 fps; falta repetir a 60 fps |
+| A2 | Salto variable al soltar | medido el resultado: toque corto ~24 px en ~18 frames; mi corte (1 px/frame) lo reproduce | dos saltos: botón corto y largo |
+| A3 | Carrera: velocidad y frenado | ≥ 1,8 px/frame medido (límite inferior; cámara con retraso); frenado sin medir | grabación andando de pared a pared |
+| A4 | Caída máxima | 6 px/frame (mío, sin medir) | caída larga |
 | A5 | Escaleras: velocidad | 0,8 px/frame | subir una escalera entera |
 | A6 | Golpe de espada: duración | ~31 frames | 5 golpes al aire |
 | A7 | Golpe: daño contra una rata/limo | 2–5 (+ encantamiento) | cuántos golpes mata a cada uno |

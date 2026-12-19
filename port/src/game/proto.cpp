@@ -422,7 +422,11 @@ void Body::move(const Level& lv, float f, bool drop) {
 // moveSpeed = 1·0,1 + 1,4, Player::updateStats). Player::moveHorizontal acelera 0,6 en el suelo, 0,2 al girar en el suelo y
 // 0,25 en el aire; Player::step frena cada frame ×0,8 en el suelo y ×0,9 en el aire. Escaleras a 0,8 (moveUp/moveDown).
 // Caída máxima: provisional.
-static const float GRAV = 0.16f, JUMP = 3.5f, MAXFALL = 4.0f, MAXRUN = 1.5f, LADDER = 0.8f;
+// MEDIDO en el original (hito 4, vídeo del PC, 18-12-2026; provisional, ±20 %): el salto largo dura ~28 frames y sube ~34 px,
+// el corto ~18 frames y ~24 px (impulso ≈ 5, gravedad ≈ 0,36), y la carrera da ≥ 1,8 px/frame. Con 0,16 y 3,5 la subida
+// salía igual pero tardaba 44 frames. Esos tres valores valen solo para el jugador; los monstruos siguen con GRAV/MAXFALL.
+static const float GRAV = 0.16f, MAXFALL = 4.0f, LADDER = 0.8f;
+static const float PGRAV = 0.36f, JUMP = 5.0f, PMAXFALL = 6.0f, MAXRUN = 1.8f;
 static const float ACCEL_GROUND = 0.6f, ACCEL_TURN = 0.2f, ACCEL_AIR = 0.25f, DRAG_GROUND = 0.8f, DRAG_AIR = 0.9f;
 
 void Player::reset(sf::Vector2f p) {
@@ -504,7 +508,7 @@ void Player::step(const Level& lv, const Pad& pad, float f) {
         b.vel.y = pad.up ? -LADDER : pad.down ? LADDER : 0.f;
         bool still = lv.ladder(lx, (int)floorf((b.pos.y - 1) / TILE)) || lv.ladder(lx, (int)floorf((b.pos.y - 8) / TILE));
         if (justJumped || !still) { climbing = false; if (!still && pad.up) b.vel.y = -1.5f; }
-    } else b.vel.y = std::min(MAXFALL, b.vel.y + GRAV * f);
+    } else b.vel.y = std::min(PMAXFALL, b.vel.y + PGRAV * f);
     bool was = b.onGround;
     b.move(lv, f, drop || (climbing && pad.down));
     if (climbing && b.onGround && pad.down) climbing = false;

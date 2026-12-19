@@ -4,6 +4,13 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Hito 4: primeras medidas del original aplicadas (build 145)
+- 2.º vídeo del usuario (sala ancha, cámara casi fija; sigue siendo 30 fps). Salto largo ~28 frames y ~34 px, corto ~18 frames
+  y ~24 px, carrera ≥ 1,8 px/frame. Antes: 44 frames de salto y 1,5 de carrera.
+- Port: solo el jugador pasa a impulso 5,0, gravedad 0,36, caída máx. 6 y carrera 1,8 (provisional). Monstruos intactos.
+- Vita .48: partida normal de 2 min a 59,9 fps; el piloto pasa pisos 2, 4 y 5 (una muerte). Falta ver el salto a mano.
+- Pendiente: repetir a 60 fps, golpe (D), empuje, monstruos.
+
 ## 18-12-2026 — Hito 4: primer vídeo del original (sin medidas válidas todavía)
 - El usuario grabó una partida larga del original (6,8 min, 1280×720, 30 fps; vídeo en `work/pc/clips/`, no versionado):
   piso 1, objetos, tienda y descripciones de armas. Hay ~8 saltos y varios golpes en los primeros 70 s.
