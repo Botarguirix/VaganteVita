@@ -4,6 +4,13 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Hito 4 empieza: lista de comparación con el PC
+- `data.vra` ya no tiene más tablas por usar (salas, ataques y paletas están leídas); lo provisional solo se puede
+  corregir mirando el juego original en marcha.
+- [COMPARAR](COMPARAR.md): 51 puntos (piso 1 primero: salto, carrera, golpe, empuje, cada monstruo, botín; después
+  tienda, jefes, clases, magia, equipo e identificar), cada uno con el valor actual y cómo medirlo con una grabación a
+  60 fps del PC (ffmpeg disponible para sacar los fotogramas).
+
 ## 18-12-2026 — Identificar objetos y objetos malditos (builds 143–144)
 - **Sin identificar:** en cada partida, los colores de pociones y pergaminos se barajan; salen como «frasco morada» o
   «pergamino ocre» hasta que se beben o se leen. El equipo del botín llega como «casco ?» y se identifica al ponérselo.

@@ -14,7 +14,7 @@ valores son provisionales hasta compararlos con el PC (hito 4).
 | 1 | Valores del original (PDB y cifras sueltas) | ✅ |
 | 2 | `ResourceManager`: acto 1 entero en 2,74 s, caché DXT5, 0 cortes de audio | ✅ |
 | 3 | Motor propio sobre tus datos: combate, monstruos, jefes, armas, clases, objetos, equipo, magia | ✅ (provisional) |
-| 4 | **Primer piso jugable y fiel**: lo provisional comparado con el PC y corregido | ⬜ |
+| 4 | **Primer piso jugable y fiel**: lo provisional comparado con el PC y corregido ([COMPARAR](COMPARAR.md)) | 🟡 lista hecha |
 | 5 | **Acto 1 completo**: trampas de `rooms.json`, santuarios, agua, tendero, jefe al final del acto | ⬜ |
 | 6 | Menús y partida: título y `MainMenu` originales, `Config`/`Input`, `PlayerMenu`, guardado | ⬜ |
 | 7 | Actos 2–4, ramas y sus jefes; afinidades | ⬜ |
@@ -141,6 +141,6 @@ pergaminos · ✅ 9 efectos de cada varita y maná · ✅ 10 el tendero que se e
   Desde el PC: `RECORRIDO=n SEMILLA=n DXT=1 RECURSOS=1 ACTO=1 SUBIDA=n JEFE=n CLASE=n ARMA=x TIENDA=1 EQUIPO=1 MAGIA=1 ROBO=1 IDENT=1 tools/jugar.sh <etiqueta> <capturas> <segundos>`.
 
 ## Próximos pasos
-1. Hito 4: comparar en el PC lo provisional de [MOTOR](MOTOR.md) (golpe, empuje, monstruos, jefes, armas, precios,
+1. Hito 4: comparar en el PC lo provisional de [MOTOR](MOTOR.md), punto por punto según [COMPARAR](COMPARAR.md) (golpe, empuje, monstruos, jefes, armas, precios,
    botín, defensa) y corregirlo.
 2. Hito 5: trampas de `rooms.json` (dardos, rocas, muros que se rompen), santuarios y agua.
