@@ -4,6 +4,14 @@ Se añade una entrada cada vez que hay un avance, y siempre antes de compactar l
 Detalle de cada prueba en [VERIFICADO](VERIFICADO.md); plan en [ROADMAP](ROADMAP.md); cifras del original en
 [VALORES_ORIGINALES](VALORES_ORIGINALES.md).
 
+## 18-12-2026 — Hito 4: primer vídeo del original (sin medidas válidas todavía)
+- El usuario grabó una partida larga del original (6,8 min, 1280×720, 30 fps; vídeo en `work/pc/clips/`, no versionado):
+  piso 1, objetos, tienda y descripciones de armas. Hay ~8 saltos y varios golpes en los primeros 70 s.
+- **Resultado:** orden de magnitud solo. Los saltos del original duran ~0,35–0,5 s en el aire (el mío, 0,73 s) y suben
+  ~20–30 px de juego (el mío, 38), pero con 30 fps y una cámara que se suaviza no se pueden fijar impulso ni gravedad.
+- **No se cambió ningún valor del port.** Para medir bien hace falta 60 fps, y una sala corta en la que la cámara no se
+  mueva (o una referencia fija visible junto al personaje).
+
 ## 18-12-2026 — Hito 4: primer intento de medir el original en el PC
 - Conseguí arrancar el Vagante de Steam desde la consola, empezar una partida con el Caballero y entrar al piso 1, y grabar
   y manejar el juego con scripts (teclas por scancode, ratón, ffmpeg). Detalles en [COMPARAR](COMPARAR.md).
